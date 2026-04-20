@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ventas Diarias - Sistema Robusto</title>
+    <link rel="stylesheet" href="diseño.css">
+    <style>
+        :root {
+            --primary: #1e293b;
+            --accent: #4f46e5;
+            --success: #16a34a;
+            --border-color: #e2e8f0;
+        }
+
+        /* Tablas y Errores (Recuperados) */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px auto;
+            background: #fff;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            overflow: hidden;
+            font-size: 14px;
+        }
+
+        thead {
+            background-color: #f4f4f4;
+            color: #333;
+        }
+
+        thead th {
+            text-align: left;
+            padding: 10px 15px;
+            border-bottom: 2px solid #ddd;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid #ddd;
+        }
+
+        tbody tr:hover {
+            background-color: #f0f0f5;
+        }
+
+        td {
+            padding: 10px 15px;
+            color: #555;
+        }
+
+        /* Buscador (Recuperado) */
+        .results {
+            position: absolute;
+            top: 100%;
+            width: 100%;
+            background: white;
+            z-index: 100;
+            border-radius: 8px;
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            border: 1px solid #e2e8f0;
+        }
+
+        .results li {
+            padding: 12px;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f5f9;
+            color: #334155;
+        }
+
+        .results li:hover {
+            background: #f8fafc;
+            color: #4f46e5;
+            font-weight: 600;
+        }
+
+        /* Lotes (Estilo que te gusta: Centrado y Robusto) */
+        .lote-grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+            padding: 10px 0;
+        }
+
+        .btn-lote-card {
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: #ffffff;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-lote-card:hover {
+            transform: translateY(-3px);
+            border-color: #4f46e5;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .btn-lote-card.seleccionado {
+            border-color: #4f46e5;
+            background-color: #f5f3ff;
+            box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
+        }
+
+        .lote-precio {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: #1e293b;
+            margin-bottom: 5px;
+        }
+
+        /* Badges Stock (Verde/Rojo) */
+        .badge-stock {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .stock-positivo {
+            background-color: #dcfce7;
+            color: #166534;
+        }
+
+        .stock-negativo {
+            background-color: #fee2e2;
+            color: #991b1b;
+        }
+
+        /* NUEVO: Estilo Desplegable para los Bloques de Días */
+        .dia-card {
+            background: white;
+            border: 1.5px solid var(--border-color);
+            border-radius: 12px;
+            margin-bottom: 10px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .dia-header {
+            background: #f8fafc;
+            padding: 15px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 800;
+            color: var(--primary);
+            border-bottom: 1px solid #edf2f7;
+        }
+
+        .dia-header:hover {
+            background: #f1f5f9;
+        }
+
+        .dia-header::after {
+            content: '▼';
+            font-size: 0.8rem;
+            color: #94a3b8;
+            transition: 0.3s;
+        }
+
+        .dia-card.abierto .dia-header::after {
+            transform: rotate(180deg);
+        }
+
+        .dia-detalle {
+            display: none;
+            padding: 15px;
+            background: white;
+        }
+
+        .dia-card.abierto .dia-detalle {
+            display: block;
+        }
+
+        .item-venta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px dashed #f1f5f9;
+            font-size: 0.9rem;
+        }
+
+        .dia-total-mini {
+            font-weight: 800;
+            color: var(--success);
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header id="keinerprue">
+        <button onclick="window.location.href='ventas_diarias.html'">Ventas diarias</button>
+        <button onclick="window.location.href='promedio_mensual.html'">Promedio mensual</button>
+        <button onclick="window.location.href='inventario.html'">Inventario</button>
+        <button onclick="window.location.href='stock.html'">Stock</button>
+        <button onclick="window.location.href='clientes.html'">Clientes</button>
+        <button onclick="window.location.href='facturas_fianza.html'">Facturas para fianza</button>
+        <button onclick="window.location.href='factura_cancelar.html'">Facturas para Cancelar</button>
+        <img src="imagenes/logo.jpg" alt="Logo" id="logo">
+    </header>
+
+    <h1>Venta diaria</h1>
+
+    <div class="card-entrada"
+        style="max-width: 1000px; margin: 20px auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+        <h2 style="color: #1e293b; margin-bottom: 25px; display: flex; align-items: center; gap: 10px;">💰 Registrar
+            Venta</h2>
+        <form action="phps/insertar_venta.php" method="POST" id="form_insertar">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="form-item" style="grid-column: span 2; position: relative;">
+                    <label style="font-weight: 700; font-size: 0.8rem; color: #64748b;">BUSCAR PRODUCTO</label>
+                    <input type="text" id="searchInput" placeholder="Escribe el nombre..." autocomplete="off"
+                        style="width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                    <ul id="results" class="results"></ul>
+                </div>
+
+                <div id="seccion-lotes"
+                    style="display:none; grid-column: span 2; background: #f1f5f9; padding: 20px; border-radius: 12px;">
+                    <label style="font-weight: 800; font-size: 0.75rem; color: #475569;">SELECCIONA EL LOTE:</label>
+                    <div id="lista-lotes-botones"
+                        style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 15px; margin-top: 15px;">
+                    </div>
+                    <input type="hidden" id="id_producto" name="id_producto">
+                    <input type="hidden" id="id_lote" name="id_lote">
+                </div>
+
+                <div class="form-item">
+                    <label style="font-weight: 700; font-size: 0.8rem; color: #64748b;">CANTIDAD</label>
+                    <input type="number" id="cantidad_venta" name="cantidad_venta" step="0.01" required
+                        style="width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                </div>
+
+                <div class="form-item">
+                    <label style="font-weight: 700; font-size: 0.8rem; color: #64748b;">PRECIO VENTA (UNI)</label>
+                    <input type="number" step="0.01" id="precio_venta" name="precio_venta" required
+                        style="width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                </div>
+
+                <div class="form-item" style="grid-column: span 2;">
+                    <label style="font-weight: 700; font-size: 0.8rem; color: #64748b;">FECHA</label>
+                    <input type="date" id="fecha_venta" name="fecha_venta" required
+                        style="width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                </div>
+
+                <button type="submit"
+                    style="grid-column: span 2; background: #4f46e5; color: white; padding: 18px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer;">FINALIZAR
+                    VENTA</button>
+            </div>
+        </form>
+    </div>
+
+    <div style="max-width: 1000px; margin: 20px auto; text-align: right;">
+        <button onclick="abrirModal()"
+            style="background: #1e293b; color: white; padding: 12px 20px; border-radius: 8px; cursor: pointer; border:none; font-weight: bold;">
+            📅 Ver Historial por Días
+        </button>
+    </div>
+
+    <div id="modalHistorial" class="modal-historial">
+        <div class="modal-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">🔎 Historial Agrupado</h2>
+                <span style="cursor:pointer; font-size: 30px;" onclick="cerrarModal()">&times;</span>
+            </div>
+            <div id="bodyHistorialBloques"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const input = document.getElementById("searchInput");
+            const resultsContainer = document.getElementById("results");
+            const seccionLotes = document.getElementById("seccion-lotes");
+            const contenedorBotones = document.getElementById("lista-lotes-botones");
+            const idProdInput = document.getElementById("id_producto");
+            const idLoteInput = document.getElementById("id_lote");
+            const form = document.getElementById("form_insertar");
+
+            document.getElementById("fecha_venta").valueAsDate = new Date();
+
+            // 1. Buscador
+            input.addEventListener("input", async () => {
+                const query = input.value.trim();
+                if (query.length === 0) { resultsContainer.innerHTML = ""; return; }
+                const response = await fetch(`search.php?q=${encodeURIComponent(query)}`);
+                const results = await response.json();
+                resultsContainer.innerHTML = results.map(item => `
+                    <li onclick="seleccionarProducto(${item.id_producto}, '${item.nombre}')">${item.nombre}</li>
+                `).join("");
+            });
+
+            window.seleccionarProducto = async (id, nombre) => {
+                input.value = nombre;
+                idProdInput.value = id;
+                resultsContainer.innerHTML = "";
+                const res = await fetch(`phps/obtener_lotes_producto.php?id_producto=${id}`);
+                const lotes = await res.json();
+                seccionLotes.style.display = "block";
+                contenedorBotones.innerHTML = "";
+                lotes.forEach(l => {
+                    const btn = document.createElement("button");
+                    btn.type = "button"; btn.className = "btn-lote-card";
+                    const esNegativo = l.cantidad_actual < 0;
+                    // Busca esta parte en tu script y actualízala:
+                    btn.innerHTML = `
+    <div class="lote-precio">$${Number(l.precio_compra).toLocaleString('es-CO')}</div>
+    <div>
+        <span class="badge-stock ${esNegativo ? 'stock-negativo' : 'stock-positivo'}">
+            ${esNegativo ? 'DEUDA' : 'STOCK'}: ${l.cantidad_actual} un.
+        </span>
+    </div>
+    <div class="lote-fecha">Entrada: ${l.fecha_ingreso}</div>
+`;
+                    btn.onclick = () => {
+                        idLoteInput.value = l.id_lote;
+                        document.querySelectorAll(".btn-lote-card").forEach(b => b.classList.remove("seleccionado"));
+                        btn.classList.add("seleccionado");
+                    };
+                    contenedorBotones.appendChild(btn);
+                });
+            };
+
+            // 2. Registro AJAX
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                if (!idLoteInput.value) return alert("Selecciona un lote");
+                const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+                if (response.ok) { alert("Venta registrada"); location.reload(); }
+            });
+        });
+
+        // 3. Funciones Historial
+        function abrirModal() {
+            document.getElementById("modalHistorial").style.display = "block";
+            cargarBloques();
+        }
+        function cerrarModal() { document.getElementById("modalHistorial").style.display = "none"; }
+
+        async function cargarBloques() {
+            const contenedor = document.getElementById("bodyHistorialBloques");
+            contenedor.innerHTML = "<p style='text-align:center;'>Cargando registros...</p>";
+
+            try {
+                const res = await fetch('phps/lista_npc_ventas.php');
+                const data = await res.json();
+
+                const grupos = data.reduce((acc, v) => {
+                    if (!acc[v.fecha_venta]) acc[v.fecha_venta] = [];
+                    acc[v.fecha_venta].push(v);
+                    return acc;
+                }, {});
+
+                contenedor.innerHTML = "";
+                Object.keys(grupos).sort().reverse().forEach(fecha => {
+                    const ventas = grupos[fecha];
+                    let totalDia = 0;
+
+                    const card = document.createElement("div");
+                    card.className = "dia-card"; // Por defecto cerrado
+
+                    // Calcular total y crear filas
+                    let htmlVentas = ventas.map(v => {
+                        totalDia += parseFloat(v.total_venta);
+                        return `
+                    <div class="item-venta">
+                        <span><b>${v.nombre}</b> (x${v.cantidad_venta})</span>
+                        <div>
+                            <span style="margin-right:10px;">$${Number(v.total_venta).toLocaleString('es-CO')}</span>
+                            <button onclick="eliminarVenta(${v.id_venta})" style="background:#fee2e2; color:#991b1b; border:none; padding:4px 8px; border-radius:5px; cursor:pointer;">✕</button>
+                        </div>
+                    </div>`;
+                    }).join("");
+
+                    card.innerHTML = `
+                <div class="dia-header" onclick="this.parentElement.classList.toggle('abierto')">
+                    <span>📅 ${fecha} <small style="font-weight:400; color:#64748b; margin-left:10px;">(${ventas.length} ventas)</small></span>
+                    <span class="dia-total-mini">$${Number(totalDia).toLocaleString('es-CO')}</span>
+                </div>
+                <div class="dia-detalle">
+                    ${htmlVentas}
+                    <div style="text-align:right; margin-top:15px; padding-top:10px; border-top:2px solid #f1f5f9; font-weight:800;">
+                        RESUMEN DEL DÍA: $${Number(totalDia).toLocaleString('es-CO')}
+                    </div>
+                </div>
+            `;
+                    contenedor.appendChild(card);
+                });
+            } catch (e) {
+                contenedor.innerHTML = "Error al cargar el historial.";
+            }
+        }
+
+        async function eliminarVenta(id) {
+            if (!confirm("¿Eliminar venta?")) return;
+            const res = await fetch(`phps/eliminar_fila.php?id=${id}`);
+            const result = await res.json();
+            if (result.success) cargarBloques();
+            else alert("Error: " + result.message);
+        }
+    </script>
+</body>
+
+</html>

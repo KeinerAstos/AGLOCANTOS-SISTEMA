@@ -1,0 +1,292 @@
+/* ============================================================
+   VARIABLE Y TOKENS (SISTEMA DE DISEÑO AGLO CANTOS)
+============================================================ */
+:root {
+    --primary: #1e293b;        /* Azul Oxford */
+    --secondary: #334155;      /* Slate Profundo */
+    --accent: #3b82f6;         /* Azul Eléctrico */
+    --accent-hover: #2563eb;
+    --success: #10b981;
+    --danger: #ef4444;
+    --bg-page: #f8fafc;        /* Fondo gris seda */
+    --bg-card: #ffffff;
+    --text-main: #1e293b;
+    --text-muted: #64748b;
+    --border: #e2e8f0;
+    --radius-lg: 12px;
+    --radius-md: 8px;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+    --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.1);
+    --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1);
+}
+
+/* ============================================================
+   RESET & FUNDAMENTOS
+============================================================ */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    min-height: 100vh;
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-page);
+    color: var(--text-main);
+    line-height: 1.6;
+}
+
+/* ============================================================
+   HEADER PRINCIPAL (ESTILO GLASSMORPHISM)
+============================================================ */
+#keinerprue, .header-mejorado {
+    background: rgba(30, 41, 59, 0.95); /* Azul Oxford con transparencia */
+    backdrop-filter: blur(10px);        /* Efecto desenfoque */
+    -webkit-backdrop-filter: blur(10px);
+    width: 100%;
+    min-height: 75px;
+    display: flex;
+    align-items: center;
+    padding: 0 40px;
+    gap: 15px;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    box-shadow: var(--shadow-md);
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+/* Botones de Navegación */
+#keinerprue button, .header-mejorado button {
+    background: rgba(255, 255, 255, 0.05);
+    color: #f1f5f9;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 10px 18px;
+    border-radius: var(--radius-md);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+#keinerprue button:hover, .header-mejorado button:hover {
+    background: var(--bg-card);
+    color: var(--primary);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+
+#logo {
+    height: 50px;
+    width: auto;
+    margin-left: auto;
+    border-radius: var(--radius-md);
+    background: white;
+    padding: 3px;
+    transition: transform 0.3s ease;
+}
+
+#logo:hover { transform: scale(1.08) rotate(2deg); }
+
+/* ============================================================
+   CONTENEDORES Y TARJETAS
+============================================================ */
+.contenedor, .main-content {
+    max-width: 1200px;
+    margin: 40px auto;
+    padding: 35px;
+    background: var(--bg-card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border);
+}
+
+h1 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    color: var(--primary);
+    text-align: center;
+    margin-bottom: 30px;
+    letter-spacing: -1px;
+}
+
+/* ============================================================
+   TABLAS PROFESIONALES (MODERN ENTERPRISE)
+============================================================ */
+table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 20px 0;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    border: 1px solid var(--border);
+}
+
+table th {
+    background-color: #f1f5f9;
+    color: var(--secondary);
+    font-weight: 700;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 16px;
+    border-bottom: 2px solid var(--border);
+}
+
+table td {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.95rem;
+    color: var(--secondary);
+    transition: background 0.2s;
+}
+
+table tr:last-child td { border-bottom: none; }
+
+table tr:hover td {
+    background-color: #f8fafc;
+    color: var(--accent);
+}
+
+/* ============================================================
+   FORMULARIOS Y BOTONES
+============================================================ */
+form, .form_insertar {
+    background: #f8fafc;
+    padding: 30px;
+    border-radius: var(--radius-lg);
+    border: 1px dashed #cbd5e1;
+    max-width: 600px;
+    margin: 0 auto 30px;
+}
+
+input, select {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    font-size: 1rem;
+    margin-bottom: 10px;
+    transition: border-color 0.2s;
+}
+
+input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+/* Botón de Acción Principal */
+button.btn-save, .main-content button {
+    background: var(--accent);
+    color: white;
+    padding: 12px 24px;
+    border: none;
+    border-radius: var(--radius-md);
+    font-weight: 700;
+    width: 100%;
+    box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
+}
+
+button.btn-save:hover {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+}
+
+/* ============================================================
+   SIDEBAR (PARA EL DASHBOARD)
+============================================================ */
+.sidebar {
+    width: 260px;
+    background: var(--primary);
+    padding: 30px 20px;
+    height: 100vh;
+    position: fixed;
+    left: 0;
+    top: 0;
+}
+
+.nav-menu a {
+    color: #94a3b8;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    padding: 12px 15px;
+    border-radius: var(--radius-md);
+    margin-bottom: 5px;
+    font-weight: 500;
+    transition: all 0.2s;
+}
+
+.nav-menu a:hover, .nav-menu a.active {
+    background: rgba(255,255,255,0.05);
+    color: white;
+}
+
+/* ============================================================
+   RESPONSIVE (ADAPTACIÓN TOTAL)
+============================================================ */
+@media screen and (max-width: 1024px) {
+    .contenedor { width: 95%; padding: 20px; }
+}
+
+@media screen and (max-width: 768px) {
+    #keinerprue {
+        flex-direction: column;
+        height: auto;
+        padding: 20px;
+    }
+    
+    .botones-navegacion {
+        width: 100%;
+        justify-content: center;
+    }
+    
+    #logo { margin: 15px auto 0; }
+    
+    table { font-size: 0.8rem; }
+    
+    th, td { padding: 10px 8px; }
+}
+
+/* Input dentro de tabla - VISIBILIDAD MEJORADA */
+td input, 
+td select {
+    border: 1.5px solid #94a3b8 !important; /* Un gris azulado más oscuro (Slate 400) */
+    background-color: #ffffff !important;   /* Fondo blanco sólido */
+    padding: 8px;
+    border-radius: 6px;
+    width: 100%;
+    color: var(--primary);
+    transition: all 0.2s ease;
+    display: block;
+}
+
+/* Efecto al pasar el mouse */
+td input:hover, 
+td select:hover {
+    border-color: #64748b !important; /* Gris más oscuro al pasar el mouse */
+    background-color: #f8fafc !important;
+}
+
+/* Efecto cuando das clic para escribir */
+td input:focus, 
+td select:focus {
+    outline: none;
+    border-color: var(--accent) !important; /* Borde azul Aglo Cantos */
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); /* Resplandor sutil */
+    background-color: #ffffff !important;
+}
+
+/* Estilo para los inputs de "Solo Lectura" (ID y Totales) */
+td input[readonly] {
+    background-color: #f1f5f9 !important; /* Gris claro de fondo */
+    border-color: #cbd5e1 !important;     /* Borde más suave */
+    color: #64748b;                       /* Texto gris */
+    cursor: not-allowed;
+}

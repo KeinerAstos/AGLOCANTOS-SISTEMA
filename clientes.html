@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Panel de Control de Cartera - AGLO CANTOS</title>
+    <link rel="stylesheet" href="diseño.css">
+    <style>
+        :root {
+            --primary: #1e293b; 
+            --accent: #3b82f6;
+            --danger: #ef4444;
+            --success: #22c55e;
+            --bg: #f1f5f9;
+            --white: #ffffff;
+        }
+
+        body {
+            background-color: var(--bg);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            color: var(--primary);
+        }
+
+        /* Header Estilizado */
+        header#keinerprue {
+            background: var(--primary);
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+
+        header button {
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: 0.3s;
+        }
+
+        header button:hover { background: var(--accent); }
+
+        #logo { height: 40px; margin-left: auto; border-radius: 4px; }
+
+        /* Contenedor Principal en Grid */
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: 380px 1fr; 
+            gap: 20px;
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 0 20px;
+            height: 600px; /* Altura fija para el área de cobranza */
+        }
+
+        /* Widgets Superiores */
+        .top-stats {
+            grid-column: 1 / -1;
+            background: var(--white);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+
+        .stat-card h2 { margin: 0; font-size: 0.9rem; color: #64748b; text-transform: uppercase; }
+        .stat-card p { margin: 5px 0 0; font-size: 2rem; font-weight: 800; color: var(--danger); }
+
+        /* Columna Izquierda: Lista de Clientes */
+        .client-sidebar {
+            background: var(--white);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+
+        .search-box { padding: 15px; border-bottom: 1px solid #e2e8f0; }
+        .search-box input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            outline: none;
+        }
+
+        .client-list {
+            overflow-y: auto;
+            flex-grow: 1;
+        }
+
+        .client-item {
+            padding: 15px;
+            border-bottom: 1px solid #f1f5f9;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .client-item:hover { background: #f8fafc; }
+        .client-item.active { background: #eff6ff; border-right: 4px solid var(--accent); }
+
+        .client-info span { display: block; }
+        .client-name { font-weight: 700; font-size: 0.95rem; }
+        .client-id { font-size: 0.75rem; color: #94a3b8; }
+        .client-debt { font-weight: 700; color: var(--danger); font-size: 0.9rem; }
+
+        /* Columna Derecha: Detalles */
+        .detail-view {
+            background: var(--white);
+            border-radius: 12px;
+            padding: 30px;
+            overflow-y: auto;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .detail-header { border-bottom: 2px solid #f1f5f9; padding-bottom: 20px; margin-bottom: 20px; }
+        .detail-header h3 { margin: 0; font-size: 1.5rem; }
+
+        .factura-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn-saldar {
+            background: var(--success);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        /* SECCIÓN DE ADMINISTRACIÓN (NUEVA BAJO EL PANEL) */
+        .admin-area {
+            max-width: 1400px;
+            margin: 40px auto;
+            padding: 0 20px 50px 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .admin-box {
+            background: var(--white);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+
+        .admin-box h3 { margin-top: 0; border-bottom: 2px solid var(--bg); padding-bottom: 10px; }
+
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; }
+        .form-group input { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; }
+
+        .table-container { max-height: 300px; overflow-y: auto; }
+
+        @media (max-width: 1000px) {
+            .dashboard-container, .admin-area { grid-template-columns: 1fr; height: auto; }
+        }
+    </style>
+</head>
+<body>
+
+<header id="keinerprue">
+    <button onclick="window.location.href='ventas_diarias.html'">Ventas diarias</button>
+    <button onclick="window.location.href='promedio_mensual.html'">Promedio mensual</button>
+    <button onclick="window.location.href='inventario.html'">Inventario</button>
+    <button onclick="window.location.href='stock.html'">Stock</button>
+    <button onclick="window.location.href='clientes.html'">Clientes</button>
+    <button onclick="window.location.href='facturas_fianza.html'">Facturas para fianza</button>
+    <button onclick="window.location.href='factura_cancelar.html'">Facturas para Cancelar</button>
+    <img src="imagenes/logo.jpg" alt="Logo AGLO CANTOS" id="logo">
+</header>
+
+<div class="dashboard-container">
+    <section class="top-stats">
+        <div class="stat-card">
+            <h2>Cartera Total Pendiente</h2>
+            <p id="total-cartera">$ 0</p>
+        </div>
+        <div class="stat-card" style="text-align: right;">
+            <button class="btn-saldar" style="background: var(--accent);" onclick="location.reload()">Actualizar Datos</button>
+        </div>
+    </section>
+
+    <aside class="client-sidebar">
+        <div class="search-box">
+            <input type="text" id="busquedaCliente" placeholder="Buscar por nombre o ID...">
+        </div>
+        <div class="client-list" id="lista-clientes-ui"></div>
+    </aside>
+
+    <main class="detail-view" id="vista-detalles">
+        <div class="empty-state">
+            <img src="https://cdn-icons-png.flaticon.com/512/5057/5057313.png" width="80" style="opacity: 0.2;">
+            <p>Seleccione un cliente para gestionar sus facturas</p>
+        </div>
+    </main>
+</div>
+
+<div class="admin-area">
+    <div class="admin-box">
+        <h3>Registrar Nuevo Cliente</h3>
+        <form action="phps/insertar_cliente.php" method="POST">
+            <div class="form-group">
+                <label>Nombre del Cliente</label>
+                <input type="text" name="nombre_cliente" required>
+            </div>
+            <div class="form-group">
+                <label>Dirección</label>
+                <input type="text" name="direccion">
+            </div>
+            <div class="form-group">
+                <label>Teléfono</label>
+                <input type="text" name="telefono" required>
+            </div>
+            <button type="submit" class="btn-saldar" style="width: 100%;">Guardar Cliente</button>
+        </form>
+    </div>
+
+    <div class="admin-box">
+        <h3>Base de Datos de Clientes</h3>
+        <div class="table-container">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                <thead>
+                    <tr style="background: var(--bg); text-align: left;">
+                        <th style="padding: 10px;">ID</th>
+                        <th style="padding: 10px;">Nombre</th>
+                        <th style="padding: 10px;">Teléfono</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-total-clientes">
+                    </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    const money = (n) => Number(n).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+
+    async function cargarPanel() {
+        // Cargar Total General
+        fetch('phps/total_deuda.php').then(r => r.json()).then(d => {
+            if(d[0]?.total) document.getElementById('total-cartera').textContent = money(d[0].total);
+        });
+
+        // Cargar Clientes con Deuda (Panel Izquierdo)
+        const res = await fetch('phps/lista_deuda.php');
+        const clientes = await res.json();
+        const contenedor = document.getElementById('lista-clientes-ui');
+        
+        contenedor.innerHTML = '';
+        clientes.forEach(c => {
+            const div = document.createElement('div');
+            div.className = 'client-item';
+            div.onclick = () => verDetalles(c.id_cliente, c.nombre, div);
+            div.innerHTML = `
+                <div class="client-info">
+                    <span class="client-name">${c.nombre}</span>
+                    <span class="client-id">ID: ${c.id_cliente}</span>
+                </div>
+                <div class="client-debt">${money(c.precio_venta)}</div>
+            `;
+            contenedor.appendChild(div);
+        });
+
+        // Cargar Lista General de Clientes (Tabla Admin inferior)
+        fetch('phps/lista_clientes.php').then(r => r.json()).then(data => {
+            const tbody = document.getElementById('tabla-total-clientes');
+            tbody.innerHTML = '';
+            data.forEach(cli => {
+                tbody.innerHTML += `
+                    <tr style="border-bottom: 1px solid var(--bg);">
+                        <td style="padding: 10px;">${cli.id_cliente}</td>
+                        <td style="padding: 10px;">${cli.nombre}</td>
+                        <td style="padding: 10px;">${cli.telefono}</td>
+                    </tr>`;
+            });
+        });
+    }
+
+    async function verDetalles(id, nombre, element) {
+        document.querySelectorAll('.client-item').forEach(i => i.classList.remove('active'));
+        element.classList.add('active');
+
+        const vista = document.getElementById('vista-detalles');
+        vista.innerHTML = '<p>Cargando facturas...</p>';
+
+        const res = await fetch(`phps/detalles_factura.php?id_cliente=${id}`);
+        const facturas = await res.json();
+
+        vista.innerHTML = `
+            <div class="detail-header">
+                <h3>${nombre}</h3>
+                <p>Mostrando ${facturas.length} facturas pendientes</p>
+            </div>
+            <div id="contenedor-facturas"></div>
+        `;
+
+        const container = document.getElementById('contenedor-facturas');
+        facturas.forEach(f => {
+            const card = document.createElement('div');
+            card.className = 'factura-card';
+            card.innerHTML = `
+                <div>
+                    <strong>Factura #${f.id_factura}</strong><br>
+                    <small>Fecha: ${f.fecha_venta}</small>
+                </div>
+                <div style="text-align: right;">
+                    <div style="font-weight: 800; color: var(--danger); margin-bottom: 5px;">${money(f.total)}</div>
+                    <button class="btn-saldar" onclick="saldarFactura(${f.id_factura})">Saldar Factura</button>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    function saldarFactura(id_factura) {
+        const fecha = new Date().toISOString().split('T')[0];
+        if (confirm(`¿Marcar la factura #${id_factura} como PAGADA hoy?`)) {
+            fetch('phps/cancelar_factura.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id_factura, fecha_cancelacion: fecha })
+            })
+            .then(r => r.json())
+            .then(res => {
+                if(res.success) {
+                    alert("Pago registrado correctamente");
+                    location.reload();
+                }
+            });
+        }
+    }
+
+    document.getElementById('busquedaCliente').addEventListener('input', (e) => {
+        const val = e.target.value.toLowerCase();
+        document.querySelectorAll('.client-item').forEach(item => {
+            const text = item.textContent.toLowerCase();
+            item.style.display = text.includes(val) ? 'flex' : 'none';
+        });
+    });
+
+    window.onload = cargarPanel;
+</script>
+
+</body>
+</html>

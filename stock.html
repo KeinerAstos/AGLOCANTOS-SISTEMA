@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lista de STOCK</title>
+    <link rel="stylesheet" href="diseño.css">
+    <style>
+        .text-negativo {
+    color: #ef4444; /* Rojo */
+    font-weight: bold;
+    background-color: #fee2e2;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+#tabla tr:hover {
+    background-color: #f1f5f9; /* Efecto hover para la lista */
+}
+
+/* Alineación de números a la derecha para mejor lectura */
+#tabla td:nth-child(n+3) {
+    text-align: right;
+    font-family: 'Courier New', Courier, monospace; /* Opcional: números monoespaciados */
+}
+    </style>
+</head>
+
+<body>
+    
+    <header id="keinerprue">
+        <button onclick="window.location.href='ventas_diarias.html'">Ventas diarias</button>
+        <button onclick="window.location.href='promedio_mensual.html'">Promedio mensual</button>
+        <button onclick="window.location.href='inventario.html'">Inventario</button>
+        <button onclick="window.location.href='stock.html'">Stock</button>
+        <button onclick="window.location.href='clientes.html'">Clientes</button>
+        <button onclick="window.location.href='facturas_fianza.html'">Facturas para fianza</button>
+        <button onclick="window.location.href='factura_cancelar.html'">Facturas para Cancelar</button>
+        <img src="imagenes/logo.jpg" alt="Descripción de la imagen" id="logo">
+
+    </header>
+
+    <h1>Lista de Elementos</h1>
+    <table id="tabla">
+        <thead>
+            <tr>
+                <th>ID Producto</th>
+                <th>Nombre</th>
+                <th>Precio Compra</th>
+                <th>Total Venta</th>
+                <th>Total Entrada</th>
+                <th>Total Fianza</th>
+                <th>Facturas Canceladas</th>
+                <th>Stock</th>
+
+            </tr>
+        </thead>
+        <tbody>
+        </tbody>
+    </table>
+
+    <script>
+        // Hacer la petición al archivo PHP
+        fetch('phps/stock.php')
+    .then(response => response.json())
+    .then(data => {
+        const tbody = document.querySelector('#tabla tbody');
+        tbody.innerHTML = ''; // Limpiar tabla antes de cargar
+
+        data.forEach(item => {
+            // Formateadores rápidos
+            const fMoneda = (n) => Number(n).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+            // Cambia fNumero para que acepte decimales
+            const fNumero = (n) => Number(n).toLocaleString('es-CO', { 
+                minimumFractionDigits: 0, 
+                maximumFractionDigits: 2 
+            });
+            const tr = document.createElement('tr');
+            
+            // Si el stock es negativo, le damos un color especial
+            const stockClase = item.stock < 0 ? 'text-negativo' : '';
+
+            tr.innerHTML = `
+                <td>${item.id_producto}</td>
+                <td><strong>${item.nombre}</strong></td>
+                <td>${fMoneda(item.precio_compra)}</td>
+                <td>${fNumero(item.total_venta)}</td>
+                <td>${fNumero(item.total_entrada)}</td>
+                <td>${fNumero(item.total_fianza)}</td>
+                <td>${fNumero(item.total_cancelado)}</td>
+                <td class="${stockClase}"><strong>${item.stock} un.</strong></td>
+            `;
+            tbody.appendChild(tr);
+        });
+    })
+    .catch(error => console.error('Error cargando el stock:', error));
+    </script>
+</body>
+
+</html>

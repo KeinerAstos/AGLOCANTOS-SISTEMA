@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Crear factura</title>
+
+    <!-- Estilos globales -->
+    <link rel="stylesheet" href="diseño.css">
+</head>
+
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Factura para Fianza</title>
+    <style>
+        /* Contenedor del input de búsqueda */
+        td:first-child {
+            position: relative;
+            /* Permite que la lista se posicione respecto a esta celda */
+        }
+
+        /* Estilo de la lista de resultados (Capa flotante) */
+        .results {
+            position: absolute;
+            top: 100%;
+            /* Aparece justo debajo del input */
+            left: 16px;
+            /* Alineado con el padding de la celda */
+            right: 16px;
+            z-index: 1000;
+            /* Por encima de cualquier otro elemento */
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 0 0 8px 8px;
+            box-shadow: var(--shadow-lg);
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            max-height: 200px;
+            overflow-y: auto;
+            /* Scroll si hay muchos resultados */
+        }
+
+        .results li {
+            padding: 10px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.85rem;
+            transition: background 0.2s;
+        }
+
+        .results li:hover {
+            background-color: #f8fafc;
+            color: var(--accent);
+        }
+
+        .results li:last-child {
+            border-bottom: none;
+        }
+
+        /* Input dentro de tabla - VISIBILIDAD MEJORADA */
+        td input,
+        td select {
+            border: 1.5px solid #94a3b8 !important;
+            /* Un gris azulado más oscuro (Slate 400) */
+            background-color: #ffffff !important;
+            /* Fondo blanco sólido */
+            padding: 8px;
+            border-radius: 6px;
+            width: 100%;
+            color: var(--primary);
+            transition: all 0.2s ease;
+            display: block;
+        }
+
+        /* Efecto al pasar el mouse */
+        td input:hover,
+        td select:hover {
+            border-color: #64748b !important;
+            /* Gris más oscuro al pasar el mouse */
+            background-color: #f8fafc !important;
+        }
+
+        /* Efecto cuando das clic para escribir */
+        td input:focus,
+        td select:focus {
+            outline: none;
+            border-color: var(--accent) !important;
+            /* Borde azul Aglo Cantos */
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+            /* Resplandor sutil */
+            background-color: #ffffff !important;
+        }
+
+        /* Estilo para los inputs de "Solo Lectura" (ID y Totales) */
+        td input[readonly] {
+            background-color: #f1f5f9 !important;
+            /* Gris claro de fondo */
+            border-color: #cbd5e1 !important;
+            /* Borde más suave */
+            color: #64748b;
+            /* Texto gris */
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+
+<body>
+    <header id="keinerprue">
+        <button onclick="window.location.href='ventas_diarias.html'">Ventas diarias</button>
+        <button onclick="window.location.href='promedio_mensual.html'">Promedio mensual</button>
+        <button onclick="window.location.href='inventario.html'">Inventario</button>
+        <button onclick="window.location.href='stock.html'">Stock</button>
+        <button onclick="window.location.href='clientes.html'">Clientes</button>
+        <button onclick="window.location.href='facturas_fianza.html'">Facturas para fianza</button>
+        <button onclick="window.location.href='factura_cancelar.html'">Facturas para Cancelar</button>
+        <img src="imagenes/logo.jpg" alt="Logo" id="logo">
+    </header>
+
+    <h1>Factura para Fianza</h1>
+
+    <div class="contenedor">
+        <form action="phps/insertar_factura_fianza.php" method="POST" id="form_insertar">
+            <div id="body-mini">
+                <div>
+                    <label>Número de factura:</label>
+                    <input type="number" name="id_factura" id="id_factura" required>
+                </div>
+                <div>
+                    <label>Fecha de venta:</label>
+                    <input type="date" name="fecha_venta" id="fecha_venta" required>
+                </div>
+                <div style="position:relative;">
+                    <label>Buscar cliente:</label>
+                    <input type="text" id="searchCliente" placeholder="Nombre del cliente..." autocomplete="off"
+                        data-target="id_cliente">
+                    <ul id="resultsCliente" class="results"></ul>
+                </div>
+                <div>
+                    <label>ID Cliente:</label>
+                    <input type="number" name="id_cliente" id="id_cliente" readonly required>
+                </div>
+            </div>
+
+            <h3>Productos</h3>
+            <table class="tabla-productos">
+                <thead>
+                    <tr>
+                        <th style="width: 25%;">Producto</th>
+                        <th style="width: 10%;">ID Prod.</th>
+                        <th style="width: 20%;">Lote</th>
+                        <th style="width: 10%;">Cant.</th>
+                        <th style="width: 15%;">Precio Venta</th>
+                        <th style="width: 15%;">Total</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="cuerpo-tabla"></tbody>
+            </table>
+
+            <table style="width: 30%; margin-left: auto; margin-top: 10px;">
+                <tr>
+                    <th style="background:none;">TOTAL GENERAL:</th>
+                    <td><input type="text" id="total_general" readonly
+                            style="font-weight:bold; color:green; font-size:1.2rem;"></td>
+                </tr>
+            </table>
+
+            <div style="margin-top: 20px;">
+                <button type="button" id="btnAgregar" style="padding: 10px 20px; cursor:pointer;">+ Añadir Item</button>
+                <button type="submit">Registrar Fianza</button>
+                <button type="button" id="btnImprimir" onclick="imprimirFactura()">Imprimir Comprobante</button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        let filaIdx = 0;
+
+        // --- Búsqueda de Clientes ---
+        realizarBusqueda('searchCliente', 'resultsCliente', 'phps/input_lista_cliente.php', 'id_cliente', 'nombre');
+
+        function realizarBusqueda(inputId, resultsId, endpoint, targetId, nameField) {
+            const input = document.getElementById(inputId);
+            const results = document.getElementById(resultsId);
+
+            input.addEventListener("input", async () => {
+                const query = input.value.trim();
+                if (query.length < 2) { results.innerHTML = ""; return; }
+                const res = await fetch(`${endpoint}?q=${encodeURIComponent(query)}`);
+                const data = await res.json();
+                results.innerHTML = data.map(item => `<li onclick="setSeleccion('${inputId}','${targetId}','${item[targetId]}','${item[nameField]}','${resultsId}')">${item[nameField]}</li>`).join("");
+            });
+        }
+
+        function setSeleccion(inp, target, id, name, resId) {
+            document.getElementById(inp).value = name;
+            document.getElementById(target).value = id;
+            document.getElementById(resId).innerHTML = "";
+        }
+
+        // --- Agregar Productos ---
+        document.getElementById("btnAgregar").addEventListener("click", () => {
+            filaIdx++;
+            const tbody = document.getElementById("cuerpo-tabla");
+            const fila = document.createElement("tr");
+            fila.innerHTML = `
+                <td style="position:relative;">
+                    <input type="text" id="prod_name_${filaIdx}" placeholder="Buscar..." oninput="buscarProd(${filaIdx})">
+                    <ul id="res_prod_${filaIdx}" class="results"></ul>
+                </td>
+                <td><input type="number" name="id_producto[]" id="id_prod_${filaIdx}" readonly></td>
+                <td>
+                    <select name="id_lote[]" id="lote_${filaIdx}" class="btn-lote-sel" required>
+                        <option value="">Elegir lote</option>
+                    </select>
+                </td>
+                <td><input type="number" name="cantidad[]" id="cant_${filaIdx}" step="0.01" oninput="recalc(${filaIdx})" required></td>
+                <td><input type="number" name="precio_venta[]" id="prec_${filaIdx}" step="0.01" oninput="recalc(${filaIdx})" required></td>
+                <td><input type="text" id="total_${filaIdx}" readonly></td>
+                <td><button type="button" onclick="this.closest('tr').remove(); calcularGeneral();" style="color:red;">Eliminar</button></td>
+            `;
+            tbody.appendChild(fila);
+        });
+
+        async function buscarProd(idx) {
+            const query = document.getElementById(`prod_name_${idx}`).value;
+            const resUl = document.getElementById(`res_prod_${idx}`);
+            if (query.length < 2) return;
+            const res = await fetch(`phps/search.php?q=${encodeURIComponent(query)}`);
+            const data = await res.json();
+            resUl.innerHTML = data.map(p => `<li onclick="seleccionarProducto(${idx}, ${p.id_producto}, '${p.nombre}')">${p.nombre}</li>`).join("");
+        }
+
+        async function seleccionarProducto(idx, id, nombre) {
+            document.getElementById(`prod_name_${idx}`).value = nombre;
+            document.getElementById(`id_prod_${idx}`).value = id;
+            document.getElementById(`res_prod_${idx}`).innerHTML = "";
+
+            // Cargar Lotes automáticamente
+            const res = await fetch(`phps/obtener_lotes_producto.php?id_producto=${id}`);
+            const lotes = await res.json();
+            const select = document.getElementById(`lote_${idx}`);
+            select.innerHTML = '<option value="">Elegir lote</option>' +
+                lotes.map(l => `<option value="${l.id_lote}">$${l.precio_compra} (Stock: ${l.cantidad_actual})</option>`).join("");
+        }
+
+        function recalc(idx) {
+            const c = parseFloat(document.getElementById(`cant_${idx}`).value) || 0;
+            const p = parseFloat(document.getElementById(`prec_${idx}`).value) || 0;
+            document.getElementById(`total_${idx}`).value = (c * p).toLocaleString('es-CO');
+            calcularGeneral();
+        }
+
+        function calcularGeneral() {
+            let total = 0;
+            document.querySelectorAll('input[id^="total_"]').forEach(i => {
+                if (i.id !== "total_general") total += parseFloat(i.value.replace(/\./g, '')) || 0;
+            });
+            document.getElementById("total_general").value = total.toLocaleString('es-CO');
+        }
+
+        function imprimirFactura() {
+            const idFac = document.getElementById('id_factura').value;
+            if (!idFac) return alert("Ingrese número de factura primero");
+            window.open(`phps/generar_pdf_fianza.php?id=${idFac}`, '_blank');
+        }
+
+        document.getElementById("fecha_venta").valueAsDate = new Date();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Búsqueda en Tiempo Real</title>
+    <style>
+        #results {
+            border: 1px solid #ccc;
+            max-height: 200px;
+            overflow-y: auto;
+            list-style-type: none;
+            padding: 0;
+            margin: 0;
+        }
+        #results li {
+            padding: 5px;
+            cursor: pointer;
+        }
+        #results li:hover {
+            background-color: #f0f0f0;
+        }
+    </style>
+</head>
+<body>
+    <h1>Búsqueda en Tiempo Real</h1>
+    <!-- Nuevo input para el código -->
+<input type="text" id="codeInput" placeholder="Código del producto" readonly>
+
+
+<input type="text" id="searchInput" placeholder="Escribe el nombre del producto..." autocomplete="off">
+<ul id="results"></ul>
+
+
+
+
+    <script src="script.js"></script>
+</body>
+</html>

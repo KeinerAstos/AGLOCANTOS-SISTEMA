@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Inventario - Aglo Cantos</title>
+    <link rel="stylesheet" href="diseño.css">
+    <style>
+        /* Contenedor principal de la sección de lotes */
+/* Contenedor principal de la sección de lotes */
+.seccion-lotes-grid {
+    grid-column: span 2;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 20px;
+    margin: 10px 0 20px 0; /* Añadimos margen inferior para separar */
+    display: block; /* Asegura que se comporte como bloque */
+    height: auto; /* Fundamental para que no se encime */
+    overflow: visible;
+}
+
+.lote-grid-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 15px;
+    /* Eliminamos cualquier posicionamiento absoluto que pueda haber aquí */
+}
+/* Título de la sección */
+.seccion-lotes-grid label {
+    display: block;
+    margin-bottom: 12px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+/* Grid de tarjetas */
+
+
+/* La Tarjeta de Lote (Eliminamos el fondo oscuro) */
+.btn-lote-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 15px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    min-height: 100px; /* Altura mínima, pero puede crecer */
+    position: relative;
+    box-sizing: border-box; /* Importante para que el padding no sume al tamaño */
+}
+
+.btn-lote-card:hover {
+    border-color: #6366f1;
+    transform: translateY(-2px);
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+}
+
+.btn-lote-card.seleccionado {
+    border: 2px solid #4f46e5;
+    background: #f5f3ff;
+    box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.2);
+}
+
+/* Elementos internos */
+.lote-precio-big {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: #1e293b;
+    margin-bottom: 4px;
+}
+
+.lote-stock-info {
+    font-size: 0.875rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.status-badge {
+    display: inline-flex;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.bg-verde { background: #dcfce7; color: #15803d; }
+.bg-rojo { background: #fee2e2; color: #b91c1c; }
+
+.lote-footer {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    border-top: 1px solid #f1f5f9;
+    padding-top: 8px;
+    margin-top: auto;
+}
+    </style>
+</head>
+<body>
+    <header id="keinerprue">
+        <button onclick="window.location.href='ventas_diarias.html'">Ventas diarias</button>
+        <button onclick="window.location.href='promedio_mensual.html'">Promedio mensual</button>
+        <button onclick="window.location.href='inventario.html'">Inventario</button>
+        <button onclick="window.location.href='stock.html'">Stock</button>
+        <button onclick="window.location.href='clientes.html'">Clientes</button>
+        <button onclick="window.location.href='facturas_fianza.html'">Facturas para fianza</button>
+        <button onclick="window.location.href='factura_cancelar.html'">Facturas para Cancelar</button>
+        <img src="imagenes/logo.jpg" alt="Descripción de la imagen" id="logo">
+    </header>
+    <h1>📦 Entrada de Mercancía</h1>
+
+    <div class="card-entrada" style="max-width: 1000px; margin: 20px auto; background: white; padding: 30px; border-radius: 15px; shadow: 0 4px 6px rgba(0,0,0,0.1);">
+    <h2 style="display: flex; align-items: center; gap: 10px; color: #1e293b;">
+        📦 Registro de Entrada
+    </h2>
+    
+    <form action="phps/procesar_entrada.php" method="POST">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            
+            <div class="form-item" style="display: flex; flex-direction: column; gap: 8px;">
+                <label style="font-weight: 700; font-size: 0.8rem; color: #64748b; text-transform: uppercase;">N° Factura de Compra</label>
+                <input type="number" name="id_compra" placeholder="Ej: 10254" required style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+            </div>
+
+            <div class="form-item" style="display: flex; flex-direction: column; gap: 8px; position: relative;">
+                <label style="font-weight: 700; font-size: 0.8rem; color: #64748b; text-transform: uppercase;">Buscar Producto</label>
+                <input type="text" id="searchInput" placeholder="Escriba el nombre..." autocomplete="off" style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                <input type="hidden" id="id_producto_entrada" name="id_producto">
+                <ul id="results" style="position: absolute; top: 100%; width: 100%; background: white; z-index: 10; border-radius: 8px; list-style: none; padding: 0;"></ul>
+            </div>
+
+            <div id="seccion-lotes" class="seccion-lotes-grid" style="display:none; grid-column: span 2;">
+                <label>PRECIOS Y LOTES DETECTADOS:</label>
+                <div id="lista-lotes-botones" class="lote-grid-container">
+                    </div>
+                <input type="hidden" id="id_lote_seleccionado" name="id_lote_seleccionado">
+            </div>
+
+            <div class="form-item" style="display: flex; flex-direction: column; gap: 8px;">
+                <label style="font-weight: 700; font-size: 0.8rem; color: #64748b; text-transform: uppercase;">Cantidad que ingresa</label>
+                <input type="number" step="0.01" name="cantidad_entrada" placeholder="0.00" required style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+            </div>
+
+            <div class="form-item" style="display: flex; flex-direction: column; gap: 8px;">
+                <label style="font-weight: 700; font-size: 0.8rem; color: #64748b; text-transform: uppercase;">Precio Unitario (Costo)</label>
+                <input type="number" id="precio_compra_lote" name="precio_compra_lote" step="0.01" placeholder="$ 0.00" required style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+            </div>
+
+            <div class="form-item" style="grid-column: span 2; display: flex; flex-direction: column; gap: 8px;">
+                <label style="font-weight: 700; font-size: 0.8rem; color: #64748b; text-transform: uppercase;">Fecha de Ingreso</label>
+                <input type="date" name="fecha_compra" value="<?php echo date('Y-m-d'); ?>" required style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
+            </div>
+
+            <button type="submit" style="grid-column: span 2; background: #059669; color: white; padding: 16px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; text-transform: uppercase; margin-top: 10px;">
+                Confirmar Entrada al Inventario
+            </button>
+        </div>
+    </form>
+</div>
+<div class="card-entrada" style="max-width: 600px; margin: 40px auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+    <h2 style="color: #1e293b; margin-bottom: 20px;">🆕 Registrar Nuevo Item</h2>
+    
+    <form action="phps/crear_producto.php" method="POST">
+        <div style="display: grid; grid-template-columns: 1fr; gap: 15px;">
+            
+            <div class="form-item" style="display: flex; flex-direction: column; gap: 5px;">
+                <label style="font-weight: 700; font-size: 0.8rem; color: #64748b;">NOMBRE DEL PRODUCTO</label>
+                <input type="text" name="nombre_producto" placeholder="Ej: MDF 2,5mm" required style="padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;">
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div class="form-item" style="display: flex; flex-direction: column; gap: 5px;">
+                    <label style="font-weight: 700; font-size: 0.8rem; color: #64748b;">STOCK INICIAL</label>
+                    <input type="number" step="0.01" name="stock_inicial" value="0" style="padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                </div>
+
+                <div class="form-item" style="display: flex; flex-direction: column; gap: 5px;">
+                    <label style="font-weight: 700; font-size: 0.8rem; color: #64748b;">PRECIO COMPRA</label>
+                    <input type="number" step="0.01" name="precio_compra_inicial" placeholder="0.00" style="padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;">
+                </div>
+            </div>
+
+            <button type="submit" style="background: #4f46e5; color: white; padding: 15px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; margin-top: 10px;">
+                GUARDAR PRODUCTO
+            </button>
+        </div>
+    </form>
+</div>
+
+    <h1>Estado Actual (Resumen)</h1>
+    <table id="tabla_inventario">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Producto</th>
+                <th>Último Costo</th>
+                <th>Stock Total</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const input = document.getElementById("searchInput");
+            const idInput = document.getElementById("id_producto_entrada");
+            const resultsContainer = document.getElementById("results");
+            const seccionLotes = document.getElementById("seccion-lotes");
+            const contenedorBotones = document.getElementById("lista-lotes-botones");
+            const idLoteHidden = document.getElementById("id_lote_seleccionado");
+            const precioInput = document.getElementById("precio_compra_lote");
+
+            input.addEventListener("input", async () => {
+                const query = input.value.trim();
+                if (!query) { resultsContainer.innerHTML = ""; return; }
+
+                const res = await fetch(`phps/buscar_nombre_inventario.php?q=${query}`);
+                const data = await res.json();
+
+                resultsContainer.innerHTML = data.map(item => `
+                    <li data-id="${item.id_producto}" data-precio="${item.precio_compra}">
+                        <span>${item.nombre}</span>
+                        <small>$${Number(item.precio_compra).toLocaleString()}</small>
+                    </li>
+                `).join("");
+
+                resultsContainer.querySelectorAll("li").forEach(li => {
+                    li.onclick = async () => {
+                        input.value = li.querySelector("span").textContent;
+                        idInput.value = li.dataset.id;
+                        precioInput.value = li.dataset.precio;
+                        resultsContainer.innerHTML = "";
+                        idLoteHidden.value = ""; // Reset selección
+
+                        // Cargar Lotes del producto
+                        const resLotes = await fetch(`phps/obtener_lotes_producto.php?id=${li.dataset.id}`);
+                        const lotes = await resLotes.json();
+
+                        seccionLotes.style.display = "block";
+                        // Dentro de tu función donde recibes los lotes (fetch)
+                        contenedorBotones.innerHTML = ""; 
+
+                        lotes.forEach(l => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn-lote-card";
+    
+    // Semáforo de stock
+    const isNegative = l.cantidad_actual < 0;
+    const badgeClass = isNegative ? 'bg-rojo' : 'bg-verde';
+    const precioFull = Number(l.precio_compra).toLocaleString('es-CO', { 
+        style: 'currency', 
+        currency: 'COP', 
+        maximumFractionDigits: 0 
+    });
+
+    btn.innerHTML = `
+        <span class="lote-precio-big">${precioFull}</span>
+        <div class="lote-stock-info">
+            <span class="status-badge ${badgeClass}">
+                ${isNegative ? 'Deuda:' : 'Stock:'} ${l.cantidad_actual} un.
+            </span>
+        </div>
+        <div class="lote-footer">
+            Entrada original: ${l.fecha_ingreso}
+        </div>
+    `;
+
+    btn.onclick = () => {
+        document.getElementById("id_lote_seleccionado").value = l.id_lote;
+        document.getElementById("precio_compra_lote").value = l.precio_compra;
+        document.querySelectorAll(".btn-lote-card").forEach(b => b.classList.remove("seleccionado"));
+        btn.classList.add("seleccionado");
+    };
+
+    contenedorBotones.appendChild(btn);
+});
+                    };
+                });
+            });
+
+            // Cargar Tabla resumen
+            fetch('phps/lista_inventario.php').then(r => r.json()).then(data => {
+                const tbody = document.querySelector("#tabla_inventario tbody");
+                data.forEach(item => {
+                    const fila = document.createElement('tr');
+                    
+                    // Si es negativo: Rojo. Si es cero: Naranja. Si es positivo: Verde.
+                    let colorStock = "green";
+                    if (item.stock_total < 0) colorStock = "red";
+                    else if (item.stock_total == 0) colorStock = "orange";
+
+                    fila.innerHTML = `
+                        <td>${item.id_producto}</td>
+                        <td>${item.nombre}</td>
+                        <td>$${Number(item.precio_compra).toLocaleString('es-CO')}</td>
+                        <td style="font-weight:bold; color:${colorStock}">
+                            ${item.stock_total} un.
+                        </td>
+                    `;
+                    tbody.appendChild(fila);
+                });
+            });
+        });
+    </script>
+</body>
+</html>
