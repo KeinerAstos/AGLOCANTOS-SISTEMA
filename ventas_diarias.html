@@ -222,7 +222,7 @@
         style="max-width: 1000px; margin: 20px auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
         <h2 style="color: #1e293b; margin-bottom: 25px; display: flex; align-items: center; gap: 10px;">💰 Registrar
             Venta</h2>
-        <form action="phps/insertar_venta.php" method="POST" id="form_insertar">
+        <form id="form_insertar">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
                 <div class="form-item" style="grid-column: span 2; position: relative;">
                     <label style="font-weight: 700; font-size: 0.8rem; color: #64748b;">BUSCAR PRODUCTO</label>
@@ -282,7 +282,7 @@
             <div id="bodyHistorialBloques"></div>
         </div>
     </div>
-
+    <script src="config.js"></script>
     <script>
         document.addEventListener("DOMContentLoaded", () => {
             const input = document.getElementById("searchInput");
@@ -299,7 +299,7 @@
             input.addEventListener("input", async () => {
                 const query = input.value.trim();
                 if (query.length === 0) { resultsContainer.innerHTML = ""; return; }
-                const response = await fetch(`search.php?q=${encodeURIComponent(query)}`);
+                const response = await fetch(`${API_URL}/search?q=${encodeURIComponent(query)}`);
                 const results = await response.json();
                 resultsContainer.innerHTML = results.map(item => `
                     <li onclick="seleccionarProducto(${item.id_producto}, '${item.nombre}')">${item.nombre}</li>
@@ -310,7 +310,7 @@
                 input.value = nombre;
                 idProdInput.value = id;
                 resultsContainer.innerHTML = "";
-                const res = await fetch(`phps/obtener_lotes_producto.php?id_producto=${id}`);
+                const res = await fetch(`${API_URL}/lotes/${id}`);
                 const lotes = await res.json();
                 seccionLotes.style.display = "block";
                 contenedorBotones.innerHTML = "";
@@ -341,8 +341,28 @@
             form.addEventListener("submit", async (e) => {
                 e.preventDefault();
                 if (!idLoteInput.value) return alert("Selecciona un lote");
-                const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
-                if (response.ok) { alert("Venta registrada"); location.reload(); }
+                const response = await fetch(`${API_URL}/ventas`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        id_producto: idProdInput.value,
+                        id_lote: idLoteInput.value,
+                        cantidad_venta: document.getElementById("cantidad_venta").value,
+                        precio_venta: document.getElementById("precio_venta").value,
+                        fecha_venta: document.getElementById("fecha_venta").value
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    alert("Venta registrada");
+                    location.reload();
+                } else {
+                    alert("Error al registrar venta");
+                }
             });
         });
 
@@ -358,7 +378,7 @@
             contenedor.innerHTML = "<p style='text-align:center;'>Cargando registros...</p>";
 
             try {
-                const res = await fetch('phps/lista_npc_ventas.php');
+                const res = await fetch(`${API_URL}/ventas`);
                 const data = await res.json();
 
                 const grupos = data.reduce((acc, v) => {
@@ -409,10 +429,18 @@
 
         async function eliminarVenta(id) {
             if (!confirm("¿Eliminar venta?")) return;
-            const res = await fetch(`phps/eliminar_fila.php?id=${id}`);
+
+            const res = await fetch(`${API_URL}/ventas/${id}`, {
+                method: "DELETE"
+            });
+
             const result = await res.json();
-            if (result.success) cargarBloques();
-            else alert("Error: " + result.message);
+
+            if (result.success) {
+                cargarBloques();
+            } else {
+                alert("Error: " + result.message);
+            }
         }
     </script>
 </body>

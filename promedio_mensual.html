@@ -89,11 +89,11 @@
     </thead>
     <tbody id="tablaMeses"></tbody>
 </table>
-
+<script src="config.js"></script>
 <script>
 let miGrafica = null;
 
-fetch('phps/promedio_total.php')
+fetch(`${API_URL}/reportes/promedio-mensual`)
 .then(res => res.json())
 .then(data => {
 

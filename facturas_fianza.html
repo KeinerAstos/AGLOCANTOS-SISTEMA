@@ -124,7 +124,7 @@
     <h1>Factura para Fianza</h1>
 
     <div class="contenedor">
-        <form action="phps/insertar_factura_fianza.php" method="POST" id="form_insertar">
+        <form id="form_insertar">
             <div id="body-mini">
                 <div>
                     <label>Número de factura:</label>
@@ -177,100 +177,201 @@
             </div>
         </form>
     </div>
-
+    <script src="config.js"></script>
     <script>
         let filaIdx = 0;
 
-        // --- Búsqueda de Clientes ---
-        realizarBusqueda('searchCliente', 'resultsCliente', 'phps/input_lista_cliente.php', 'id_cliente', 'nombre');
+        // 🔎 BUSCAR CLIENTES (BIEN HECHO)
+        document.getElementById("searchCliente").addEventListener("input", async (e) => {
+            const q = e.target.value;
+            if (q.length < 2) return;
 
-        function realizarBusqueda(inputId, resultsId, endpoint, targetId, nameField) {
-            const input = document.getElementById(inputId);
-            const results = document.getElementById(resultsId);
-
-            input.addEventListener("input", async () => {
-                const query = input.value.trim();
-                if (query.length < 2) { results.innerHTML = ""; return; }
-                const res = await fetch(`${endpoint}?q=${encodeURIComponent(query)}`);
-                const data = await res.json();
-                results.innerHTML = data.map(item => `<li onclick="setSeleccion('${inputId}','${targetId}','${item[targetId]}','${item[nameField]}','${resultsId}')">${item[nameField]}</li>`).join("");
-            });
-        }
-
-        function setSeleccion(inp, target, id, name, resId) {
-            document.getElementById(inp).value = name;
-            document.getElementById(target).value = id;
-            document.getElementById(resId).innerHTML = "";
-        }
-
-        // --- Agregar Productos ---
-        document.getElementById("btnAgregar").addEventListener("click", () => {
-            filaIdx++;
-            const tbody = document.getElementById("cuerpo-tabla");
-            const fila = document.createElement("tr");
-            fila.innerHTML = `
-                <td style="position:relative;">
-                    <input type="text" id="prod_name_${filaIdx}" placeholder="Buscar..." oninput="buscarProd(${filaIdx})">
-                    <ul id="res_prod_${filaIdx}" class="results"></ul>
-                </td>
-                <td><input type="number" name="id_producto[]" id="id_prod_${filaIdx}" readonly></td>
-                <td>
-                    <select name="id_lote[]" id="lote_${filaIdx}" class="btn-lote-sel" required>
-                        <option value="">Elegir lote</option>
-                    </select>
-                </td>
-                <td><input type="number" name="cantidad[]" id="cant_${filaIdx}" step="0.01" oninput="recalc(${filaIdx})" required></td>
-                <td><input type="number" name="precio_venta[]" id="prec_${filaIdx}" step="0.01" oninput="recalc(${filaIdx})" required></td>
-                <td><input type="text" id="total_${filaIdx}" readonly></td>
-                <td><button type="button" onclick="this.closest('tr').remove(); calcularGeneral();" style="color:red;">Eliminar</button></td>
-            `;
-            tbody.appendChild(fila);
-        });
-
-        async function buscarProd(idx) {
-            const query = document.getElementById(`prod_name_${idx}`).value;
-            const resUl = document.getElementById(`res_prod_${idx}`);
-            if (query.length < 2) return;
-            const res = await fetch(`phps/search.php?q=${encodeURIComponent(query)}`);
+            const res = await fetch(`${API_URL}/clientes/search_cliente?q=${q}`);
             const data = await res.json();
-            resUl.innerHTML = data.map(p => `<li onclick="seleccionarProducto(${idx}, ${p.id_producto}, '${p.nombre}')">${p.nombre}</li>`).join("");
-        }
 
-        async function seleccionarProducto(idx, id, nombre) {
-            document.getElementById(`prod_name_${idx}`).value = nombre;
-            document.getElementById(`id_prod_${idx}`).value = id;
-            document.getElementById(`res_prod_${idx}`).innerHTML = "";
-
-            // Cargar Lotes automáticamente
-            const res = await fetch(`phps/obtener_lotes_producto.php?id_producto=${id}`);
-            const lotes = await res.json();
-            const select = document.getElementById(`lote_${idx}`);
-            select.innerHTML = '<option value="">Elegir lote</option>' +
-                lotes.map(l => `<option value="${l.id_lote}">$${l.precio_compra} (Stock: ${l.cantidad_actual})</option>`).join("");
-        }
-
-        function recalc(idx) {
-            const c = parseFloat(document.getElementById(`cant_${idx}`).value) || 0;
-            const p = parseFloat(document.getElementById(`prec_${idx}`).value) || 0;
-            document.getElementById(`total_${idx}`).value = (c * p).toLocaleString('es-CO');
-            calcularGeneral();
-        }
-
-        function calcularGeneral() {
-            let total = 0;
-            document.querySelectorAll('input[id^="total_"]').forEach(i => {
-                if (i.id !== "total_general") total += parseFloat(i.value.replace(/\./g, '')) || 0;
-            });
-            document.getElementById("total_general").value = total.toLocaleString('es-CO');
-        }
+            const ul = document.getElementById("resultsCliente");
+            ul.innerHTML = data.map(c => `
+        <li onclick="selectCliente(${c.id_cliente}, '${c.nombre}')">
+            ${c.nombre}
+        </li>
+    `).join("");
+        });
 
         function imprimirFactura() {
             const idFac = document.getElementById('id_factura').value;
-            if (!idFac) return alert("Ingrese número de factura primero");
-            window.open(`phps/generar_pdf_fianza.php?id=${idFac}`, '_blank');
+            if (!idFac) return alert("Ingrese número de factura");
+
+            window.open(`${API_URL}/imprimir_pdf_fianza/fianza/pdf/${idFac}`, '_blank');
         }
 
+        function selectCliente(id, nombre) {
+            document.getElementById("searchCliente").value = nombre;
+            document.getElementById("id_cliente").value = id;
+            document.getElementById("resultsCliente").innerHTML = "";
+        }
+
+
+        // ➕ AGREGAR FILA
+        document.getElementById("btnAgregar").addEventListener("click", () => {
+            filaIdx++;
+
+            const fila = document.createElement("tr");
+            fila.innerHTML = `
+        <td style="position:relative;">
+            <input type="text" id="prod_${filaIdx}" oninput="buscarProd(${filaIdx})">
+            <ul id="res_${filaIdx}" class="results"></ul>
+        </td>
+
+        <td><input type="number" id="id_${filaIdx}" readonly></td>
+
+        <td>
+            <select id="lote_${filaIdx}" required></select>
+        </td>
+
+        <td><input type="number" id="cant_${filaIdx}" oninput="recalc(${filaIdx})"></td>
+        <td><input type="number" id="prec_${filaIdx}" oninput="recalc(${filaIdx})"></td>
+        <td><input type="text" id="total_${filaIdx}" readonly></td>
+
+        <td><button onclick="this.closest('tr').remove(); calcTotal()">X</button></td>
+    `;
+
+            document.getElementById("cuerpo-tabla").appendChild(fila);
+        });
+
+
+        // 🔎 BUSCAR PRODUCTO
+        async function buscarProd(idx) {
+            const q = document.getElementById(`prod_${idx}`).value;
+
+            if (q.length < 2) {
+                document.getElementById(`res_${idx}`).innerHTML = "";
+                return;
+            }
+
+            const res = await fetch(`${API_URL}/facturas_fianza/search_producto?q=${encodeURIComponent(q)}`);
+            const data = await res.json();
+
+            // 🔥 VALIDACIÓN CLAVE
+            if (!Array.isArray(data)) {
+                console.error("Respuesta inválida:", data);
+                return;
+            }
+
+            const ul = document.getElementById(`res_${idx}`);
+
+            ul.innerHTML = data.map(p => `
+        <li onclick="selectProd(${idx}, ${p.id_producto}, '${p.nombre.replace(/'/g, "\\'")}')">
+            ${p.nombre} - $${p.precio_compra} (Stock: ${p.stock})
+        </li>
+    `).join("");
+        }
+
+
+        // 📦 SELECCIONAR PRODUCTO
+        async function selectProd(idx, id, nombre) {
+            document.getElementById(`prod_${idx}`).value = nombre;
+            document.getElementById(`id_${idx}`).value = id;
+            document.getElementById(`res_${idx}`).innerHTML = "";
+
+            const res = await fetch(`${API_URL}/facturas_fianza/lotes/${id}`);
+            const lotes = await res.json();
+
+            const select = document.getElementById(`lote_${idx}`);
+            select.innerHTML = `
+        <option value="">Seleccionar</option>
+        ${lotes.map(l => `
+            <option value="${l.id_lote}">
+                $${l.precio_compra} (Stock: ${l.cantidad_actual})
+            </option>
+        `).join("")}
+    `;
+        }
+
+
+        // 💰 CALCULOS
+        function recalc(idx) {
+            const c = Number(document.getElementById(`cant_${idx}`).value) || 0;
+            const p = Number(document.getElementById(`prec_${idx}`).value) || 0;
+
+            const total = c * p;
+
+            document.getElementById(`total_${idx}`).dataset.valor = total; // 🔥 valor real
+            document.getElementById(`total_${idx}`).value = total.toLocaleString('es-CO');
+            calcTotal();
+        }
+
+        function calcTotal() {
+            let total = 0;
+
+            document.querySelectorAll('[id^="total_"]').forEach(i => {
+                total += Number(i.dataset.valor) || 0;
+            });
+
+            document.getElementById("total_general").value =
+                total.toLocaleString('es-CO');
+        }
+
+
+        // 🚀 ENVIAR A NODE
+        document.getElementById("form_insertar").addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const productos = [];
+
+            for (let i = 1; i <= filaIdx; i++) {
+                if (!document.getElementById(`id_${i}`)) continue;
+
+                productos.push({
+                    id_producto: document.getElementById(`id_${i}`).value,
+                    id_lote: document.getElementById(`lote_${i}`).value,
+                    cantidad: document.getElementById(`cant_${i}`).value,
+                    precio_venta: document.getElementById(`prec_${i}`).value
+                });
+            }
+
+            const data = {
+                id_factura: document.getElementById("id_factura").value,
+                fecha_venta: document.getElementById("fecha_venta").value,
+                id_cliente: document.getElementById("id_cliente").value,
+                productos
+            };
+
+            const res = await fetch(`${API_URL}/facturas_fianza/fianza`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(data)
+            });
+
+            const result = await res.json();
+
+            if (result.success) {
+                alert("Factura registrada correctamente");
+                location.reload();
+            } else {
+                alert("Error al guardar");
+            }
+        });
+
+
+        // 📅 FECHA AUTOMATICA
         document.getElementById("fecha_venta").valueAsDate = new Date();
+        document.getElementById("form_insertar").addEventListener("keydown", function (e) {
+            if (e.key === "Enter") {
+                e.preventDefault();
+
+                const inputs = Array.from(
+                    this.querySelectorAll("input, select")
+                ).filter(el => !el.disabled && el.type !== "hidden");
+
+                const index = inputs.indexOf(document.activeElement);
+
+                if (index > -1 && index < inputs.length - 1) {
+                    inputs[index + 1].focus();
+                }
+            }
+        });
     </script>
 </body>
 

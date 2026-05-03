@@ -1,0 +1,5 @@
+.env
+.env.local
+config.php
+secrets.json
+node_modules/

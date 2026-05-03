@@ -59,10 +59,10 @@
         <tbody>
         </tbody>
     </table>
-
+    <script src="config.js"></script>
     <script>
         // Hacer la petición al archivo PHP
-        fetch('phps/stock.php')
+        fetch(`${API_URL}/stock/stock`)
     .then(response => response.json())
     .then(data => {
         const tbody = document.querySelector('#tabla tbody');

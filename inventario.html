@@ -204,6 +204,7 @@
         <tbody></tbody>
     </table>
 
+    <script src="config.js"></script>
     <script>
         document.addEventListener("DOMContentLoaded", () => {
             const input = document.getElementById("searchInput");
@@ -218,7 +219,7 @@
                 const query = input.value.trim();
                 if (!query) { resultsContainer.innerHTML = ""; return; }
 
-                const res = await fetch(`phps/buscar_nombre_inventario.php?q=${query}`);
+                const res = await fetch(`${API_URL}/inventario/search?q=${query}`);
                 const data = await res.json();
 
                 resultsContainer.innerHTML = data.map(item => `
@@ -237,7 +238,7 @@
                         idLoteHidden.value = ""; // Reset selección
 
                         // Cargar Lotes del producto
-                        const resLotes = await fetch(`phps/obtener_lotes_producto.php?id=${li.dataset.id}`);
+                        const resLotes = await fetch(`${API_URL}/inventario/lotes/${li.dataset.id}`);
                         const lotes = await resLotes.json();
 
                         seccionLotes.style.display = "block";
@@ -284,7 +285,7 @@
             });
 
             // Cargar Tabla resumen
-            fetch('phps/lista_inventario.php').then(r => r.json()).then(data => {
+            fetch(`${API_URL}/inventario/resumen`).then(r => r.json()).then(data => {
                 const tbody = document.querySelector("#tabla_inventario tbody");
                 data.forEach(item => {
                     const fila = document.createElement('tr');
