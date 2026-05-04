@@ -358,10 +358,11 @@
                 const result = await response.json();
 
                 if (result.success) {
-                    alert("Venta registrada");
+                    alert(result.message || "Venta registrada");
                     location.reload();
                 } else {
-                    alert("Error al registrar venta");
+                    alert(result.message || "Error al registrar venta");
+                    console.log("ERROR BACKEND:", result);
                 }
             });
         });

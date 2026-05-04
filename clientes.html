@@ -446,18 +446,38 @@
 
         function saldarFactura(id_factura) {
             const fecha = new Date().toISOString().split('T')[0];
+
             if (confirm(`¿Marcar la factura #${id_factura} como PAGADA hoy?`)) {
-                fetch(`${API_URL}/cancelar_factura`, {
+                fetch(`${API_URL}/clientes/cancelar_factura`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id_factura, fecha_cancelacion: fecha })
+                    body: JSON.stringify({
+                        id_factura,
+                        fecha_cancelacion: fecha
+                    })
                 })
-                    .then(r => r.json())
+                    .then(async r => {
+                        const text = await r.text();
+
+                        try {
+                            return JSON.parse(text);
+                        } catch (e) {
+                            console.error("RESPUESTA NO JSON:", text);
+                            throw new Error("El servidor no respondió JSON");
+                        }
+                    })
                     .then(res => {
                         if (res.success) {
                             alert("Pago registrado correctamente");
                             location.reload();
+                        } else {
+                            console.log("ERROR CANCELANDO:", res);
+                            alert(res.message || res.error?.sqlMessage || "Error al registrar pago");
                         }
+                    })
+                    .catch(err => {
+                        console.error("ERROR FETCH:", err);
+                        alert("No se pudo registrar el pago");
                     });
             }
         }

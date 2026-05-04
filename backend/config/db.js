@@ -2,21 +2,22 @@ const mysql = require('mysql2');
 require('dotenv').config();
 
 const db = mysql.createConnection({
-  host: process.env.DB_HOST || '127.0.0.1',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASS || '',
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASS,
   database: process.env.DB_NAME,
   port: Number(process.env.DB_PORT) || 3306,
-  connectTimeout: 10000
+  ssl: {
+    rejectUnauthorized: false
+  }
 });
 
 db.connect(err => {
   if (err) {
-    console.error('❌ Error conectando a MySQL:', err.message);
+    console.error('❌ Error MySQL:', err);
     return;
   }
-
-  console.log('✅ Conectado a MySQL');
+  console.log('✅ Conectado a Azure MySQL');
 });
 
 module.exports = db;

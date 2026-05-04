@@ -123,12 +123,28 @@ router.post('/cancelar_factura', (req, res) => {
 
     // 1. Insertar en facturas_c
     const sqlInsert = `
-      INSERT INTO facturas_c 
-      (id_factura, id_producto, cantidad, precio_venta, fecha_venta, id_cliente, fecha_cancelacion)
-      SELECT 
-        id_factura, id_producto, cantidad, precio_venta, fecha_venta, id_cliente, ?
-      FROM facturas_f
-      WHERE id_factura = ?
+ INSERT INTO facturas_c 
+(
+  id_factura,
+  id_producto,
+  id_lote,
+  cantidad,
+  precio_venta,
+  fecha_venta,
+  id_cliente,
+  fecha_cancelacion
+)
+SELECT 
+  id_factura,
+  id_producto,
+  id_lote,
+  cantidad,
+  precio_venta,
+  fecha_venta,
+  id_cliente,
+  ?
+FROM facturas_f
+WHERE id_factura = ?
     `;
 
     db.query(sqlInsert, [fecha_cancelacion, id_factura], (err, result) => {
