@@ -299,7 +299,7 @@
             input.addEventListener("input", async () => {
                 const query = input.value.trim();
                 if (query.length === 0) { resultsContainer.innerHTML = ""; return; }
-                const response = await fetch(`${API_URL}/search?q=${encodeURIComponent(query)}`);
+                const response = await fetch(`${API_URL}/productos/search?q=${encodeURIComponent(query)}`);
                 const results = await response.json();
                 resultsContainer.innerHTML = results.map(item => `
                     <li onclick="seleccionarProducto(${item.id_producto}, '${item.nombre}')">${item.nombre}</li>
