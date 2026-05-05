@@ -5,7 +5,7 @@ pool:
   vmImage: 'ubuntu-latest'
 
 variables:
-  azureSubscription: 'str-app-connection'
+  azureSubscription: 'str-app-connection-2'
   appName: 'str-app'
   packagePath: '$(Build.ArtifactStagingDirectory)/app.zip'
 
