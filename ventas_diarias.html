@@ -355,7 +355,26 @@
                     })
                 });
 
-                const result = await response.json();
+                const texto = await response.text();
+
+                console.log("STATUS VENTA:", response.status);
+                console.log("RESPUESTA VENTA:", texto);
+
+                let result;
+
+                try {
+                    result = JSON.parse(texto);
+                } catch (error) {
+                    console.error("La respuesta del servidor no es JSON:", texto);
+                    alert("El servidor devolvió una respuesta no válida. Revisa la consola.");
+                    return;
+                }
+
+                if (!response.ok) {
+                    console.error("ERROR HTTP VENTA:", result);
+                    alert(result.message || result.error || "Error HTTP al registrar venta");
+                    return;
+                }
 
                 if (result.success) {
                     alert(result.message || "Venta registrada");
