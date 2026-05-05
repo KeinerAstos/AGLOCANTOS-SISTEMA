@@ -21,7 +21,6 @@ steps:
 
 - script: |
     rm -rf node_modules
-    rm -rf backend/node_modules
     rm -f deploy.zip
     rm -f .env
     rm -f backend/.env
