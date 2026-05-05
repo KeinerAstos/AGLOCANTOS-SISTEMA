@@ -14,11 +14,18 @@ steps:
   inputs:
     versionSpec: '22.x'
   displayName: 'Usar Node.js 22'
-
 - script: |
     cd backend
     npm install
   displayName: 'Instalar dependencias backend'
+
+- script: |
+    rm -rf node_modules
+    rm -rf backend/node_modules
+    rm -f deploy.zip
+    rm -f .env
+    rm -f backend/.env
+  displayName: 'Limpiar archivos que no deben desplegarse'
 
 - task: ArchiveFiles@2
   inputs:
@@ -27,6 +34,7 @@ steps:
     archiveType: 'zip'
     archiveFile: '$(packagePath)'
     replaceExistingArchive: true
+    verbose: true
   displayName: 'Empaquetar aplicación'
 
 - task: AzureWebApp@1
