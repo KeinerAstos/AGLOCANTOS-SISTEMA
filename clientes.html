@@ -337,77 +337,263 @@
         </div>
     </div>
     <script src="config.js"></script>
+
     <script>
 
+        const money = (n) => {
+            return Number(n || 0).toLocaleString('es-CO', {
+                style: 'currency',
+                currency: 'COP',
+                maximumFractionDigits: 0
+            });
+        };
+
+        console.log("API_URL actual:", API_URL);
+
+        // ===============================
+        // CREAR CLIENTE
+        // ===============================
         document.getElementById("formCliente").addEventListener("submit", async (e) => {
             e.preventDefault();
 
             const data = {
-                nombre_cliente: e.target.nombre_cliente.value,
-                direccion: e.target.direccion.value,
-                telefono: e.target.telefono.value
+                nombre_cliente: e.target.nombre_cliente.value.trim(),
+                direccion: e.target.direccion.value.trim(),
+                telefono: e.target.telefono.value.trim()
             };
 
-            const res = await fetch(`${API_URL}/clientes/crear_cliente`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(data)
-            });
+            if (!data.nombre_cliente) {
+                alert("El nombre del cliente es obligatorio");
+                return;
+            }
 
-            const result = await res.json();
+            if (!data.telefono) {
+                alert("El teléfono es obligatorio");
+                return;
+            }
 
-            if (result.success) {
-                alert("Cliente creado correctamente");
-                e.target.reset();
-            } else {
-                alert("Error al crear cliente");
+            console.log("ENVIANDO CLIENTE:", data);
+
+            try {
+                const res = await fetch(`${API_URL}/clientes/crear_cliente`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const texto = await res.text();
+                console.log("RESPUESTA CREAR CLIENTE:", texto);
+
+                let result;
+
+                try {
+                    result = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Crear cliente no devolvió JSON:", texto);
+                    alert("El servidor devolvió una respuesta no válida al crear cliente.");
+                    return;
+                }
+
+                if (!res.ok) {
+                    alert(result.message || result.error || "Error HTTP al crear cliente");
+                    return;
+                }
+
+                if (result.success) {
+                    alert(result.message || "Cliente creado correctamente");
+                    e.target.reset();
+                    cargarPanel();
+                } else {
+                    alert(result.message || "Error al crear cliente");
+                }
+
+            } catch (error) {
+                console.error("Error creando cliente:", error);
+                alert("No se pudo conectar con el servidor para crear cliente");
             }
         });
-        const money = (n) => Number(n).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
 
+
+        // ===============================
+        // CARGAR PANEL
+        // ===============================
         async function cargarPanel() {
-            // Cargar Total General
-            fetch(`${API_URL}/clientes/total_deuda`).then(r => r.json()).then(d => {
-                if (d[0]?.total) document.getElementById('total-cartera').textContent = money(d[0].total);
-            });
+            await Promise.all([
+                cargarTotalCartera(),
+                cargarClientesDeuda(),
+                cargarListaClientes()
+            ]);
+        }
 
-            // Cargar Clientes con Deuda (Panel Izquierdo)
-            const res = await fetch(`${API_URL}/clientes/lista_deuda`);
-            const clientes = await res.json();
+
+        // ===============================
+        // TOTAL CARTERA
+        // ===============================
+        async function cargarTotalCartera() {
+            try {
+                const res = await fetch(`${API_URL}/clientes/total_deuda`);
+                const texto = await res.text();
+
+                console.log("RESPUESTA TOTAL DEUDA:", texto);
+
+                let data;
+
+                try {
+                    data = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Total deuda no devolvió JSON:", texto);
+                    return;
+                }
+
+                if (Array.isArray(data) && data[0]) {
+                    document.getElementById('total-cartera').textContent = money(data[0].total);
+                } else {
+                    document.getElementById('total-cartera').textContent = money(0);
+                }
+
+            } catch (error) {
+                console.error("Error cargando total cartera:", error);
+                document.getElementById('total-cartera').textContent = money(0);
+            }
+        }
+
+
+        // ===============================
+        // CLIENTES CON DEUDA
+        // ===============================
+        async function cargarClientesDeuda() {
             const contenedor = document.getElementById('lista-clientes-ui');
+            contenedor.innerHTML = '<p style="padding:15px;">Cargando clientes...</p>';
 
-            contenedor.innerHTML = '';
-            clientes.forEach(c => {
-                const div = document.createElement('div');
-                div.className = 'client-item';
-                div.onclick = () => verDetalles(c.id_cliente, c.nombre, div);
-                div.innerHTML = `
-                <div class="client-info">
-                    <span class="client-name">${c.nombre}</span>
-                    <span class="client-id">ID: ${c.id_cliente}</span>
-                </div>
-                <div class="client-debt">${money(c.precio_venta)}</div>
-            `;
-                contenedor.appendChild(div);
-            });
+            try {
+                const res = await fetch(`${API_URL}/clientes/lista_deuda`);
+                const texto = await res.text();
 
-            // Cargar Lista General de Clientes (Tabla Admin inferior)
-            fetch(`${API_URL}/clientes/lista_clientes`).then(r => r.json()).then(data => {
-                const tbody = document.getElementById('tabla-total-clientes');
+                console.log("RESPUESTA LISTA DEUDA:", texto);
+
+                let clientes;
+
+                try {
+                    clientes = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Lista deuda no devolvió JSON:", texto);
+                    contenedor.innerHTML = '<p style="padding:15px;">Respuesta inválida del servidor.</p>';
+                    return;
+                }
+
+                if (!res.ok) {
+                    contenedor.innerHTML = `<p style="padding:15px;">${clientes.message || clientes.error || 'Error cargando clientes'}</p>`;
+                    return;
+                }
+
+                if (!Array.isArray(clientes) || clientes.length === 0) {
+                    contenedor.innerHTML = '<p style="padding:15px;">No hay clientes con deuda pendiente.</p>';
+                    return;
+                }
+
+                contenedor.innerHTML = '';
+
+                clientes.forEach(c => {
+                    const div = document.createElement('div');
+                    div.className = 'client-item';
+
+                    div.onclick = () => verDetalles(c.id_cliente, c.nombre, div);
+
+                    div.innerHTML = `
+    <div class="client-info">
+        <span class="client-name">${c.nombre}</span>
+        <span class="client-id">ID: ${c.id_cliente}</span>
+    </div>
+    <div class="client-debt">${money(c.precio_venta)}</div>
+    `;
+
+                    contenedor.appendChild(div);
+                });
+
+            } catch (error) {
+                console.error("Error cargando clientes con deuda:", error);
+                contenedor.innerHTML = '<p style="padding:15px;">Error cargando clientes.</p>';
+            }
+        }
+
+
+        // ===============================
+        // LISTA GENERAL DE CLIENTES
+        // ===============================
+        async function cargarListaClientes() {
+            const tbody = document.getElementById('tabla-total-clientes');
+            tbody.innerHTML = `
+    <tr>
+        <td colspan="3" style="padding:10px;">Cargando clientes...</td>
+    </tr>
+    `;
+
+            try {
+                const res = await fetch(`${API_URL}/clientes/lista_clientes`);
+                const texto = await res.text();
+
+                console.log("RESPUESTA LISTA CLIENTES:", texto);
+
+                let data;
+
+                try {
+                    data = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Lista clientes no devolvió JSON:", texto);
+                    tbody.innerHTML = `
+    <tr>
+        <td colspan="3" style="padding:10px;">Respuesta inválida del servidor.</td>
+    </tr>
+    `;
+                    return;
+                }
+
+                if (!res.ok) {
+                    tbody.innerHTML = `
+                    <tr>
+                        <td colspan="3" style="padding:10px;">${data.message || data.error || 'Error cargando clientes'}</td>
+                    </tr>
+                `;
+                    return;
+                }
+
+                if (!Array.isArray(data) || data.length === 0) {
+                    tbody.innerHTML = `
+                    <tr>
+                        <td colspan="3" style="padding:10px;">No hay clientes registrados.</td>
+                    </tr>
+                `;
+                    return;
+                }
+
                 tbody.innerHTML = '';
+
                 data.forEach(cli => {
                     tbody.innerHTML += `
                     <tr style="border-bottom: 1px solid var(--bg);">
                         <td style="padding: 10px;">${cli.id_cliente}</td>
                         <td style="padding: 10px;">${cli.nombre}</td>
-                        <td style="padding: 10px;">${cli.telefono}</td>
-                    </tr>`;
+                        <td style="padding: 10px;">${cli.telefono || ''}</td>
+                    </tr>
+                `;
                 });
-            });
+
+            } catch (error) {
+                console.error("Error cargando lista clientes:", error);
+                tbody.innerHTML = `
+    <tr>
+        <td colspan="3" style="padding:10px;">Error cargando clientes.</td>
+    </tr>
+    `;
+            }
         }
 
+
+        // ===============================
+        // VER DETALLES DE FACTURAS
+        // ===============================
         async function verDetalles(id, nombre, element) {
             document.querySelectorAll('.client-item').forEach(i => i.classList.remove('active'));
             element.classList.add('active');
@@ -415,75 +601,143 @@
             const vista = document.getElementById('vista-detalles');
             vista.innerHTML = '<p>Cargando facturas...</p>';
 
-            const res = await fetch(`${API_URL}/clientes/detalle_factura/${id}`);
-            const facturas = await res.json();
+            try {
+                const res = await fetch(`${API_URL}/clientes/detalle_factura/${id}`);
+                const texto = await res.text();
 
-            vista.innerHTML = `
-            <div class="detail-header">
-                <h3>${nombre}</h3>
-                <p>Mostrando ${facturas.length} facturas pendientes</p>
-            </div>
-            <div id="contenedor-facturas"></div>
-        `;
+                console.log("RESPUESTA DETALLE FACTURA:", texto);
 
-            const container = document.getElementById('contenedor-facturas');
-            facturas.forEach(f => {
-                const card = document.createElement('div');
-                card.className = 'factura-card';
-                card.innerHTML = `
-                <div>
-                    <strong>Factura #${f.id_factura}</strong><br>
-                    <small>Fecha: ${f.fecha_venta}</small>
-                </div>
-                <div style="text-align: right;">
-                    <div style="font-weight: 800; color: var(--danger); margin-bottom: 5px;">${money(f.total)}</div>
-                    <button class="btn-saldar" onclick="saldarFactura(${f.id_factura})">Saldar Factura</button>
-                </div>
-            `;
-                container.appendChild(card);
-            });
-        }
+                let facturas;
 
-        function saldarFactura(id_factura) {
-            const fecha = new Date().toISOString().split('T')[0];
+                try {
+                    facturas = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Detalle factura no devolvió JSON:", texto);
+                    vista.innerHTML = '<p>Respuesta inválida del servidor.</p>';
+                    return;
+                }
 
-            if (confirm(`¿Marcar la factura #${id_factura} como PAGADA hoy?`)) {
-                fetch(`${API_URL}/clientes/cancelar_factura`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        id_factura,
-                        fecha_cancelacion: fecha
-                    })
-                })
-                    .then(async r => {
-                        const text = await r.text();
+                if (!res.ok) {
+                    vista.innerHTML = `<p>${facturas.message || facturas.error || 'Error cargando facturas'}</p>`;
+                    return;
+                }
 
-                        try {
-                            return JSON.parse(text);
-                        } catch (e) {
-                            console.error("RESPUESTA NO JSON:", text);
-                            throw new Error("El servidor no respondió JSON");
-                        }
-                    })
-                    .then(res => {
-                        if (res.success) {
-                            alert("Pago registrado correctamente");
-                            location.reload();
-                        } else {
-                            console.log("ERROR CANCELANDO:", res);
-                            alert(res.message || res.error?.sqlMessage || "Error al registrar pago");
-                        }
-                    })
-                    .catch(err => {
-                        console.error("ERROR FETCH:", err);
-                        alert("No se pudo registrar el pago");
-                    });
+                vista.innerHTML = `
+    <div class="detail-header">
+        <h3>${nombre}</h3>
+        <p>Mostrando ${facturas.length} facturas pendientes</p>
+    </div>
+    <div id="contenedor-facturas"></div>
+    `;
+
+                const container = document.getElementById('contenedor-facturas');
+
+                if (!Array.isArray(facturas) || facturas.length === 0) {
+                    container.innerHTML = '<p>Este cliente no tiene facturas pendientes.</p>';
+                    return;
+                }
+
+                facturas.forEach(f => {
+                    const card = document.createElement('div');
+                    card.className = 'factura-card';
+
+                    card.innerHTML = `
+    <div>
+        <strong>Factura #${f.id_factura}</strong><br>
+            <small>Fecha: ${f.fecha_venta || 'Sin fecha'}</small>
+    </div>
+    <div style="text-align: right;">
+        <div style="font-weight: 800; color: var(--danger); margin-bottom: 5px;">
+            ${money(f.total)}
+        </div>
+        <button class="btn-saldar" onclick="saldarFactura(${f.id_factura})">
+            Saldar Factura
+        </button>
+    </div>
+    `;
+
+                    container.appendChild(card);
+                });
+
+            } catch (error) {
+                console.error("Error cargando detalle factura:", error);
+                vista.innerHTML = '<p>Error cargando facturas.</p>';
             }
         }
 
+
+        // ===============================
+        // SALDAR FACTURA
+        // ===============================
+        async function saldarFactura(id_factura) {
+            const fecha = new Date().toISOString().split('T')[0];
+
+            if (!confirm(`¿Marcar la factura #${id_factura} como PAGADA hoy?`)) {
+                return;
+            }
+
+            const payload = {
+                id_factura,
+                fecha_cancelacion: fecha
+            };
+
+            console.log("ENVIANDO CANCELACIÓN:", payload);
+
+            try {
+                const res = await fetch(`${API_URL}/clientes/cancelar_factura`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const texto = await res.text();
+                console.log("RESPUESTA CANCELAR FACTURA:", texto);
+
+                let result;
+
+                try {
+                    result = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Cancelar factura no devolvió JSON:", texto);
+                    alert("El servidor no respondió JSON al cancelar factura.");
+                    return;
+                }
+
+                if (!res.ok) {
+                    alert(result.message || result.error || "Error HTTP al registrar pago");
+                    return;
+                }
+
+                if (result.success) {
+                    alert(result.message || "Pago registrado correctamente");
+                    cargarPanel();
+
+                    const vista = document.getElementById('vista-detalles');
+                    vista.innerHTML = `
+    <div class="empty-state">
+        <p>Pago registrado. Seleccione nuevamente un cliente para ver sus facturas.</p>
+    </div>
+                `;
+                } else {
+                    console.log("ERROR CANCELANDO:", result);
+                    alert(result.message || "Error al registrar pago");
+                }
+
+            } catch (error) {
+                console.error("ERROR FETCH CANCELAR:", error);
+                alert("No se pudo registrar el pago");
+            }
+        }
+
+
+        // ===============================
+        // BUSCADOR VISUAL DE CLIENTES
+        // ===============================
         document.getElementById('busquedaCliente').addEventListener('input', (e) => {
             const val = e.target.value.toLowerCase();
+
             document.querySelectorAll('.client-item').forEach(item => {
                 const text = item.textContent.toLowerCase();
                 item.style.display = text.includes(val) ? 'flex' : 'none';

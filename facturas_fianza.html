@@ -178,32 +178,69 @@
         </form>
     </div>
     <script src="config.js"></script>
+
     <script>
         let filaIdx = 0;
 
-        // 🔎 BUSCAR CLIENTES (BIEN HECHO)
+        console.log("API_URL actual:", API_URL);
+
+        // ===============================
+        // BUSCAR CLIENTES
+        // ===============================
         document.getElementById("searchCliente").addEventListener("input", async (e) => {
-            const q = e.target.value;
-            if (q.length < 2) return;
-
-            const res = await fetch(`${API_URL}/clientes/search_cliente?q=${q}`);
-            const data = await res.json();
-
+            const q = e.target.value.trim();
             const ul = document.getElementById("resultsCliente");
-            ul.innerHTML = data.map(c => `
-        <li onclick="selectCliente(${c.id_cliente}, '${c.nombre}')">
-            ${c.nombre}
-        </li>
-    `).join("");
+
+            if (q.length < 2) {
+                ul.innerHTML = "";
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_URL}/clientes/search_cliente?q=${encodeURIComponent(q)}`);
+                const texto = await res.text();
+
+                console.log("RESPUESTA SEARCH CLIENTE:", texto);
+
+                let data;
+
+                try {
+                    data = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Search cliente no devolvió JSON:", texto);
+                    ul.innerHTML = "";
+                    return;
+                }
+
+                if (!res.ok) {
+                    console.error("Error buscando cliente:", data);
+                    ul.innerHTML = "";
+                    return;
+                }
+
+                if (!Array.isArray(data) || data.length === 0) {
+                    ul.innerHTML = `
+                    <li style="color:#64748b;">No se encontraron clientes</li>
+                `;
+                    return;
+                }
+
+                ul.innerHTML = data.map(c => `
+                <li onclick="selectCliente(${c.id_cliente}, '${String(c.nombre).replace(/'/g, "\\'")}')">
+                    ${c.nombre}
+                </li>
+            `).join("");
+
+            } catch (error) {
+                console.error("Error buscando cliente:", error);
+                ul.innerHTML = "";
+            }
         });
 
-        function imprimirFactura() {
-            const idFac = document.getElementById('id_factura').value;
-            if (!idFac) return alert("Ingrese número de factura");
 
-            window.open(`${API_URL}/imprimir_pdf_fianza/fianza/pdf/${idFac}`, '_blank');
-        }
-
+        // ===============================
+        // SELECCIONAR CLIENTE
+        // ===============================
         function selectCliente(id, nombre) {
             document.getElementById("searchCliente").value = nombre;
             document.getElementById("id_cliente").value = id;
@@ -211,92 +248,185 @@
         }
 
 
-        // ➕ AGREGAR FILA
+        // ===============================
+        // IMPRIMIR FACTURA
+        // ===============================
+        function imprimirFactura() {
+            const idFac = document.getElementById('id_factura').value;
+
+            if (!idFac) {
+                alert("Ingrese número de factura");
+                return;
+            }
+
+            window.open(`${API_URL}/imprimir_pdf_fianza/fianza/pdf/${idFac}`, '_blank');
+        }
+
+
+        // ===============================
+        // AGREGAR FILA
+        // ===============================
         document.getElementById("btnAgregar").addEventListener("click", () => {
             filaIdx++;
 
             const fila = document.createElement("tr");
+
             fila.innerHTML = `
-        <td style="position:relative;">
-            <input type="text" id="prod_${filaIdx}" oninput="buscarProd(${filaIdx})">
-            <ul id="res_${filaIdx}" class="results"></ul>
-        </td>
+            <td style="position:relative;">
+                <input type="text" id="prod_${filaIdx}" oninput="buscarProd(${filaIdx})">
+                <ul id="res_${filaIdx}" class="results"></ul>
+            </td>
 
-        <td><input type="number" id="id_${filaIdx}" readonly></td>
+            <td>
+                <input type="number" id="id_${filaIdx}" readonly>
+            </td>
 
-        <td>
-            <select id="lote_${filaIdx}" required></select>
-        </td>
+            <td>
+                <select id="lote_${filaIdx}" required></select>
+            </td>
 
-        <td><input type="number" id="cant_${filaIdx}" oninput="recalc(${filaIdx})"></td>
-        <td><input type="number" id="prec_${filaIdx}" oninput="recalc(${filaIdx})"></td>
-        <td><input type="text" id="total_${filaIdx}" readonly></td>
+            <td>
+                <input type="number" id="cant_${filaIdx}" oninput="recalc(${filaIdx})">
+            </td>
 
-        <td><button onclick="this.closest('tr').remove(); calcTotal()">X</button></td>
-    `;
+            <td>
+                <input type="number" id="prec_${filaIdx}" oninput="recalc(${filaIdx})">
+            </td>
+
+            <td>
+                <input type="text" id="total_${filaIdx}" readonly>
+            </td>
+
+            <td>
+                <button type="button" onclick="this.closest('tr').remove(); calcTotal()">X</button>
+            </td>
+        `;
 
             document.getElementById("cuerpo-tabla").appendChild(fila);
         });
 
 
-        // 🔎 BUSCAR PRODUCTO
+        // ===============================
+        // BUSCAR PRODUCTO
+        // ===============================
         async function buscarProd(idx) {
-            const q = document.getElementById(`prod_${idx}`).value;
-
-            if (q.length < 2) {
-                document.getElementById(`res_${idx}`).innerHTML = "";
-                return;
-            }
-
-            const res = await fetch(`${API_URL}/facturas_fianza/search_producto?q=${encodeURIComponent(q)}`);
-            const data = await res.json();
-
-            // 🔥 VALIDACIÓN CLAVE
-            if (!Array.isArray(data)) {
-                console.error("Respuesta inválida:", data);
-                return;
-            }
-
+            const input = document.getElementById(`prod_${idx}`);
+            const q = input.value.trim();
             const ul = document.getElementById(`res_${idx}`);
 
-            ul.innerHTML = data.map(p => `
-        <li onclick="selectProd(${idx}, ${p.id_producto}, '${p.nombre.replace(/'/g, "\\'")}')">
-            ${p.nombre} - $${p.precio_compra} (Stock: ${p.stock})
-        </li>
-    `).join("");
+            if (q.length < 2) {
+                ul.innerHTML = "";
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_URL}/facturas_fianza/search_producto?q=${encodeURIComponent(q)}`);
+                const texto = await res.text();
+
+                console.log(`RESPUESTA SEARCH PRODUCTO FILA ${idx}:`, texto);
+
+                let data;
+
+                try {
+                    data = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Search producto no devolvió JSON:", texto);
+                    ul.innerHTML = "";
+                    return;
+                }
+
+                if (!res.ok) {
+                    console.error("Error buscando producto:", data);
+                    ul.innerHTML = "";
+                    return;
+                }
+
+                if (!Array.isArray(data) || data.length === 0) {
+                    ul.innerHTML = `
+                    <li style="color:#64748b;">No se encontraron productos</li>
+                `;
+                    return;
+                }
+
+                ul.innerHTML = data.map(p => `
+                <li onclick="selectProd(${idx}, ${p.id_producto}, '${String(p.nombre).replace(/'/g, "\\'")}')">
+                    ${p.nombre} - $${Number(p.precio_compra || 0).toLocaleString('es-CO')} 
+                    (Stock: ${p.stock})
+                </li>
+            `).join("");
+
+            } catch (error) {
+                console.error("Error buscando producto:", error);
+                ul.innerHTML = "";
+            }
         }
 
 
-        // 📦 SELECCIONAR PRODUCTO
+        // ===============================
+        // SELECCIONAR PRODUCTO
+        // ===============================
         async function selectProd(idx, id, nombre) {
             document.getElementById(`prod_${idx}`).value = nombre;
             document.getElementById(`id_${idx}`).value = id;
             document.getElementById(`res_${idx}`).innerHTML = "";
 
-            const res = await fetch(`${API_URL}/facturas_fianza/lotes/${id}`);
-            const lotes = await res.json();
+            try {
+                const res = await fetch(`${API_URL}/facturas_fianza/lotes/${id}`);
+                const texto = await res.text();
 
-            const select = document.getElementById(`lote_${idx}`);
-            select.innerHTML = `
-        <option value="">Seleccionar</option>
-        ${lotes.map(l => `
-            <option value="${l.id_lote}">
-                $${l.precio_compra} (Stock: ${l.cantidad_actual})
-            </option>
-        `).join("")}
-    `;
+                console.log(`RESPUESTA LOTES FILA ${idx}:`, texto);
+
+                let lotes;
+
+                try {
+                    lotes = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Lotes no devolvió JSON:", texto);
+                    alert("El servidor devolvió una respuesta inválida al cargar lotes.");
+                    return;
+                }
+
+                if (!res.ok) {
+                    alert(lotes.message || lotes.error || "Error cargando lotes");
+                    return;
+                }
+
+                const select = document.getElementById(`lote_${idx}`);
+
+                if (!Array.isArray(lotes) || lotes.length === 0) {
+                    select.innerHTML = `<option value="">Sin lotes disponibles</option>`;
+                    return;
+                }
+
+                select.innerHTML = `
+                <option value="">Seleccionar</option>
+                ${lotes.map(l => `
+                    <option value="${l.id_lote}">
+                        $${Number(l.precio_compra || 0).toLocaleString('es-CO')} 
+                        (Stock: ${l.cantidad_actual})
+                    </option>
+                `).join("")}
+            `;
+
+            } catch (error) {
+                console.error("Error cargando lotes:", error);
+                alert("No se pudieron cargar los lotes");
+            }
         }
 
 
-        // 💰 CALCULOS
+        // ===============================
+        // CÁLCULOS
+        // ===============================
         function recalc(idx) {
             const c = Number(document.getElementById(`cant_${idx}`).value) || 0;
             const p = Number(document.getElementById(`prec_${idx}`).value) || 0;
 
             const total = c * p;
 
-            document.getElementById(`total_${idx}`).dataset.valor = total; // 🔥 valor real
+            document.getElementById(`total_${idx}`).dataset.valor = total;
             document.getElementById(`total_${idx}`).value = total.toLocaleString('es-CO');
+
             calcTotal();
         }
 
@@ -307,56 +437,146 @@
                 total += Number(i.dataset.valor) || 0;
             });
 
-            document.getElementById("total_general").value =
-                total.toLocaleString('es-CO');
+            document.getElementById("total_general").value = total.toLocaleString('es-CO');
         }
 
 
-        // 🚀 ENVIAR A NODE
+        // ===============================
+        // ENVIAR FACTURA A NODE
+        // ===============================
         document.getElementById("form_insertar").addEventListener("submit", async (e) => {
             e.preventDefault();
 
             const productos = [];
 
             for (let i = 1; i <= filaIdx; i++) {
-                if (!document.getElementById(`id_${i}`)) continue;
+                const idProd = document.getElementById(`id_${i}`);
+                const lote = document.getElementById(`lote_${i}`);
+                const cant = document.getElementById(`cant_${i}`);
+                const prec = document.getElementById(`prec_${i}`);
 
-                productos.push({
-                    id_producto: document.getElementById(`id_${i}`).value,
-                    id_lote: document.getElementById(`lote_${i}`).value,
-                    cantidad: document.getElementById(`cant_${i}`).value,
-                    precio_venta: document.getElementById(`prec_${i}`).value
-                });
+                if (!idProd) continue;
+
+                const item = {
+                    id_producto: Number(idProd.value),
+                    id_lote: Number(lote.value),
+                    cantidad: Number(cant.value),
+                    precio_venta: Number(prec.value)
+                };
+
+                if (!item.id_producto && !item.id_lote && !item.cantidad && !item.precio_venta) {
+                    continue;
+                }
+
+                productos.push(item);
             }
 
             const data = {
-                id_factura: document.getElementById("id_factura").value,
+                id_factura: Number(document.getElementById("id_factura").value),
                 fecha_venta: document.getElementById("fecha_venta").value,
-                id_cliente: document.getElementById("id_cliente").value,
+                id_cliente: Number(document.getElementById("id_cliente").value),
                 productos
             };
 
-            const res = await fetch(`${API_URL}/facturas_fianza/fianza`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(data)
-            });
+            if (!data.id_factura) {
+                alert("Ingrese el número de factura");
+                return;
+            }
 
-            const result = await res.json();
+            if (!data.fecha_venta) {
+                alert("Ingrese la fecha de venta");
+                return;
+            }
 
-            if (result.success) {
-                alert("Factura registrada correctamente");
-                location.reload();
-            } else {
-                alert("Error al guardar");
+            if (!data.id_cliente) {
+                alert("Seleccione un cliente");
+                return;
+            }
+
+            if (!Array.isArray(productos) || productos.length === 0) {
+                alert("Debe agregar al menos un producto");
+                return;
+            }
+
+            for (let i = 0; i < productos.length; i++) {
+                const p = productos[i];
+
+                if (!p.id_producto) {
+                    alert(`Seleccione el producto en la fila ${i + 1}`);
+                    return;
+                }
+
+                if (!p.id_lote) {
+                    alert(`Seleccione el lote en la fila ${i + 1}`);
+                    return;
+                }
+
+                if (!p.cantidad || p.cantidad <= 0) {
+                    alert(`Ingrese una cantidad válida en la fila ${i + 1}`);
+                    return;
+                }
+
+                if (!p.precio_venta || p.precio_venta <= 0) {
+                    alert(`Ingrese un precio válido en la fila ${i + 1}`);
+                    return;
+                }
+            }
+
+            console.log("ENVIANDO FACTURA FIANZA:", data);
+
+            try {
+                const res = await fetch(`${API_URL}/facturas_fianza/fianza`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const texto = await res.text();
+
+                console.log("STATUS FACTURA FIANZA:", res.status);
+                console.log("RESPUESTA FACTURA FIANZA:", texto);
+
+                let result;
+
+                try {
+                    result = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Factura fianza no devolvió JSON:", texto);
+                    alert("El servidor devolvió una respuesta no válida al guardar la factura.");
+                    return;
+                }
+
+                if (!res.ok) {
+                    alert(result.message || result.error || "Error HTTP al guardar la factura");
+                    return;
+                }
+
+                if (result.success) {
+                    alert(result.message || "Factura registrada correctamente");
+                    location.reload();
+                } else {
+                    alert(result.message || "Error al guardar factura");
+                    console.log("ERROR FACTURA:", result);
+                }
+
+            } catch (error) {
+                console.error("ERROR FETCH FACTURA FIANZA:", error);
+                alert("No se pudo conectar con el servidor");
             }
         });
 
 
-        // 📅 FECHA AUTOMATICA
+        // ===============================
+        // FECHA AUTOMÁTICA
+        // ===============================
         document.getElementById("fecha_venta").valueAsDate = new Date();
+
+
+        // ===============================
+        // ENTER PASA AL SIGUIENTE CAMPO
+        // ===============================
         document.getElementById("form_insertar").addEventListener("keydown", function (e) {
             if (e.key === "Enter") {
                 e.preventDefault();

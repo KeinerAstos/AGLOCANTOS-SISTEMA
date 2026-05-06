@@ -180,13 +180,17 @@
         let facturaId = null;
         let index = 0;
 
-        async function leerJsonSeguro(res) {
+        console.log("API_URL actual:", API_URL);
+
+        async function leerJsonSeguro(res, nombre = "petición") {
             const texto = await res.text();
+
+            console.log(`RESPUESTA ${nombre}:`, texto);
 
             try {
                 return JSON.parse(texto);
             } catch (error) {
-                console.error("Respuesta no es JSON:", texto);
+                console.error(`${nombre} no devolvió JSON:`, texto);
                 return null;
             }
         }
@@ -198,6 +202,10 @@
             return [];
         }
 
+        function money(n) {
+            return Number(n || 0).toLocaleString("es-CO");
+        }
+
         /* ----------- Guardar Factura ----------- */
         document.getElementById("btnGuardar").addEventListener("click", async () => {
             const productos = [];
@@ -207,20 +215,72 @@
 
                 if (!idx) return;
 
-                productos.push({
-                    id_producto: document.getElementById(`id_producto_${idx}`).value,
-                    id_lote: document.getElementById(`lote_${idx}`).value,
-                    cantidad: document.getElementById(`cantidad_${idx}`).value,
-                    precio_venta: document.getElementById(`precio_venta_${idx}`).value
-                });
+                const item = {
+                    id_producto: Number(document.getElementById(`id_producto_${idx}`).value),
+                    id_lote: Number(document.getElementById(`lote_${idx}`).value),
+                    cantidad: Number(document.getElementById(`cantidad_${idx}`).value),
+                    precio_venta: Number(document.getElementById(`precio_venta_${idx}`).value)
+                };
+
+                if (!item.id_producto && !item.id_lote && !item.cantidad && !item.precio_venta) {
+                    return;
+                }
+
+                productos.push(item);
             });
 
             const data = {
-                id_factura: document.getElementById("id_factura").value,
+                id_factura: Number(document.getElementById("id_factura").value),
                 fecha_cancelacion: document.getElementById("fecha_cancelacion").value,
-                id_cliente: document.getElementById("id_cliente").value,
+                id_cliente: Number(document.getElementById("id_cliente").value),
                 productos: productos
             };
+
+            if (!data.id_factura) {
+                alert("Ingrese el número de factura");
+                return;
+            }
+
+            if (!data.fecha_cancelacion) {
+                alert("Ingrese la fecha de cancelación");
+                return;
+            }
+
+            if (!data.id_cliente) {
+                alert("Seleccione un cliente");
+                return;
+            }
+
+            if (!Array.isArray(data.productos) || data.productos.length === 0) {
+                alert("Debe agregar al menos un producto");
+                return;
+            }
+
+            for (let i = 0; i < data.productos.length; i++) {
+                const p = data.productos[i];
+
+                if (!p.id_producto) {
+                    alert(`Seleccione el producto en la fila ${i + 1}`);
+                    return;
+                }
+
+                if (!p.id_lote) {
+                    alert(`Seleccione el lote en la fila ${i + 1}`);
+                    return;
+                }
+
+                if (!p.cantidad || p.cantidad <= 0) {
+                    alert(`Ingrese una cantidad válida en la fila ${i + 1}`);
+                    return;
+                }
+
+                if (!p.precio_venta || p.precio_venta <= 0) {
+                    alert(`Ingrese un precio válido en la fila ${i + 1}`);
+                    return;
+                }
+            }
+
+            console.log("ENVIANDO FACTURA CANCELAR:", data);
 
             try {
                 const res = await fetch(`${API_URL}/facturas_cancelar`, {
@@ -231,13 +291,23 @@
                     body: JSON.stringify(data)
                 });
 
-                const result = await res.json();
+                const result = await leerJsonSeguro(res, "GUARDAR FACTURA CANCELAR");
 
-                if (result.ok) {
-                    facturaId = result.id_factura;
+                if (!result) {
+                    alert("El servidor devolvió una respuesta no válida al guardar.");
+                    return;
+                }
+
+                if (!res.ok) {
+                    alert(result.message || result.error || "Error HTTP al guardar factura");
+                    return;
+                }
+
+                if (result.ok || result.success) {
+                    facturaId = result.id_factura || data.id_factura;
                     alert(result.message || "Factura cancelada guardada correctamente");
                 } else {
-                    alert("Error: " + (result.error || result.detail || "No se pudo guardar"));
+                    alert("Error: " + (result.message || result.error || result.detail || "No se pudo guardar"));
                 }
 
             } catch (error) {
@@ -246,15 +316,21 @@
             }
         });
 
+
         /* ----------- Imprimir ----------- */
         document.getElementById("btn_imprimir").addEventListener("click", () => {
-            if (!facturaId) {
-                alert("Primero debe guardar la factura");
+            const idInput = document.getElementById("id_factura").value;
+
+            if (!facturaId && !idInput) {
+                alert("Primero debe guardar la factura o ingresar un número de factura");
                 return;
             }
 
-            window.open(`${API_URL}/facturas_cancelar/pdf/${facturaId}`, "_blank");
+            const idParaImprimir = facturaId || idInput;
+
+            window.open(`${API_URL}/facturas_cancelar/pdf/${idParaImprimir}`, "_blank");
         });
+
 
         /* ----------- Búsqueda Cliente ----------- */
         function realizarBusqueda(inputId, resultsId, endpoint, idField, nameField, secondField) {
@@ -276,18 +352,31 @@
 
                 try {
                     const res = await fetch(`${endpoint}?q=${encodeURIComponent(query)}`);
-                    const data = await leerJsonSeguro(res);
+                    const data = await leerJsonSeguro(res, "BUSCAR CLIENTES");
                     const results = normalizarArray(data, "clientes");
+
+                    if (!res.ok) {
+                        resultsContainer.innerHTML = "";
+                        console.error("Error buscando clientes:", data);
+                        return;
+                    }
+
+                    if (results.length === 0) {
+                        resultsContainer.innerHTML = `
+                        <li style="color:#64748b;">No se encontraron clientes</li>
+                    `;
+                        return;
+                    }
 
                     resultsContainer.innerHTML = results.map(item => {
                         const second = item[secondField] ? `<small class="second">${item[secondField]}</small>` : "";
 
                         return `
-                    <li data-id="${item[idField]}">
-                        <span class="name">${item[nameField]}</span>
-                        ${second}
-                    </li>
-                `;
+                        <li data-id="${item[idField]}">
+                            <span class="name">${item[nameField]}</span>
+                            ${second}
+                        </li>
+                    `;
                     }).join("");
 
                     resultsContainer.querySelectorAll("li").forEach(li => {
@@ -295,6 +384,7 @@
                             input.value = li.querySelector(".name").textContent.trim();
 
                             const targetId = input.dataset.target;
+
                             if (targetId) {
                                 document.getElementById(targetId).value = li.dataset.id;
                             }
@@ -310,6 +400,7 @@
             });
         }
 
+
         /* ----------- Agregar Producto ----------- */
         function agregarProducto() {
             index++;
@@ -317,43 +408,44 @@
             const tabla = document.getElementById("tabla-productos");
 
             const fila = `
-        <tr class="producto">
-            <td>
-                <input type="text" id="producto_${index}" placeholder="Buscar producto..." autocomplete="off">
-                <ul id="results_producto_${index}" class="results"></ul>
-            </td>
+            <tr class="producto">
+                <td>
+                    <input type="text" id="producto_${index}" placeholder="Buscar producto..." autocomplete="off">
+                    <ul id="results_producto_${index}" class="results"></ul>
+                </td>
 
-            <td>
-                <input type="number" name="id_producto[]" id="id_producto_${index}" readonly>
-            </td>
+                <td>
+                    <input type="number" name="id_producto[]" id="id_producto_${index}" readonly>
+                </td>
 
-            <td>
-                <select name="id_lote[]" id="lote_${index}" required onchange="actualizarPrecioLote(${index})">
-                    <option value="">Elegir lote</option>
-                </select>
-            </td>
+                <td>
+                    <select name="id_lote[]" id="lote_${index}" required onchange="actualizarPrecioLote(${index})">
+                        <option value="">Elegir lote</option>
+                    </select>
+                </td>
 
-            <td>
-                <input type="number" name="cantidad[]" id="cantidad_${index}" step="0.01" required oninput="calcularTotal(${index})">
-            </td>
+                <td>
+                    <input type="number" name="cantidad[]" id="cantidad_${index}" step="0.01" required oninput="calcularTotal(${index})">
+                </td>
 
-            <td>
-                <input type="number" name="precio_venta[]" id="precio_venta_${index}" step="0.01" required oninput="calcularTotal(${index})">
-            </td>
+                <td>
+                    <input type="number" name="precio_venta[]" id="precio_venta_${index}" step="0.01" required oninput="calcularTotal(${index})">
+                </td>
 
-            <td>
-                <input type="text" id="total_${index}" readonly value="0">
-            </td>
+                <td>
+                    <input type="text" id="total_${index}" readonly value="0">
+                </td>
 
-            <td>
-                <button type="button" onclick="this.closest('tr').remove(); calcularTotalGeneral();">Eliminar</button>
-            </td>
-        </tr>
-    `;
+                <td>
+                    <button type="button" onclick="this.closest('tr').remove(); calcularTotalGeneral();">Eliminar</button>
+                </td>
+            </tr>
+        `;
 
             tabla.insertAdjacentHTML("beforeend", fila);
             configurarBusquedaProducto(index);
         }
+
 
         /* ----------- Buscar Producto ----------- */
         function configurarBusquedaProducto(idx) {
@@ -370,17 +462,31 @@
 
                 try {
                     const res = await fetch(`${API_URL}/facturas_cancelar/productos?q=${encodeURIComponent(query)}`);
-                    const data = await leerJsonSeguro(res);
+                    const data = await leerJsonSeguro(res, `BUSCAR PRODUCTOS FILA ${idx}`);
                     const results = normalizarArray(data, "productos");
+
+                    if (!res.ok) {
+                        resultsContainer.innerHTML = "";
+                        console.error("Error buscando productos:", data);
+                        return;
+                    }
+
+                    if (results.length === 0) {
+                        resultsContainer.innerHTML = `
+                        <li style="color:#64748b;">No se encontraron productos</li>
+                    `;
+                        return;
+                    }
 
                     resultsContainer.innerHTML = results.map(item => {
                         const nombreSeguro = String(item.nombre || "").replace(/'/g, "\\'");
 
                         return `
-                    <li onclick="seleccionarProducto(${idx}, ${item.id_producto}, '${nombreSeguro}')">
-                        ${item.nombre} (ID: ${item.id_producto})
-                    </li>
-                `;
+                        <li onclick="seleccionarProducto(${idx}, ${item.id_producto}, '${nombreSeguro}')">
+                            ${item.nombre} - $${Number(item.precio_compra || 0).toLocaleString("es-CO")} 
+                            (Stock: ${item.stock})
+                        </li>
+                    `;
                     }).join("");
 
                 } catch (err) {
@@ -389,6 +495,7 @@
                 }
             });
         }
+
 
         /* ----------- Seleccionar Producto ----------- */
         async function seleccionarProducto(idx, id_producto, nombre) {
@@ -406,8 +513,14 @@
 
             try {
                 const res = await fetch(`${API_URL}/facturas_cancelar/lotes/${id_producto}`);
-                const data = await leerJsonSeguro(res);
+                const data = await leerJsonSeguro(res, `LOTES PRODUCTO ${id_producto}`);
                 const lotes = normalizarArray(data, "lotes");
+
+                if (!res.ok) {
+                    selectLote.innerHTML = '<option value="">Error cargando lotes</option>';
+                    alert(data?.message || data?.error || "Error cargando lotes");
+                    return;
+                }
 
                 selectLote.innerHTML = '<option value="">Elegir lote</option>';
 
@@ -419,15 +532,9 @@
                 lotes.forEach(l => {
                     const option = document.createElement("option");
                     option.value = l.id_lote;
-                    option.textContent = `Lote: ${l.id_lote} (Stock: ${l.cantidad_actual})`;
+                    option.textContent = `Lote: ${l.id_lote} | Costo: $${Number(l.precio_compra || 0).toLocaleString("es-CO")} | Stock: ${l.cantidad_actual}`;
 
-                    if (l.precio_venta) {
-                        option.dataset.precio = l.precio_venta;
-                    }
-
-                    if (l.precio_compra) {
-                        option.dataset.precioCompra = l.precio_compra;
-                    }
+                    option.dataset.precioCompra = l.precio_compra || 0;
 
                     selectLote.appendChild(option);
                 });
@@ -440,6 +547,7 @@
             }
         }
 
+
         /* ----------- Actualizar precio automáticamente al cambiar lote ----------- */
         function actualizarPrecioLote(idx) {
             const select = document.getElementById(`lote_${idx}`);
@@ -447,11 +555,13 @@
 
             if (!selectedOption) return;
 
-            if (selectedOption.dataset.precio) {
-                document.getElementById(`precio_venta_${idx}`).value = selectedOption.dataset.precio;
-                calcularTotal(idx);
+            if (!document.getElementById(`precio_venta_${idx}`).value) {
+                document.getElementById(`precio_venta_${idx}`).value = selectedOption.dataset.precioCompra || "";
             }
+
+            calcularTotal(idx);
         }
+
 
         /* ----------- Cálculos ----------- */
         function calcularTotal(idx) {
@@ -460,7 +570,9 @@
 
             const total = cantidad * precio;
 
+            document.getElementById(`total_${idx}`).dataset.valor = total;
             document.getElementById(`total_${idx}`).value = total.toLocaleString("es-CO");
+
             calcularTotalGeneral();
         }
 
@@ -468,12 +580,12 @@
             let totalT = 0;
 
             document.querySelectorAll('input[id^="total_"]:not(#total_general)').forEach(input => {
-                const valor = String(input.value || "0").replace(/\./g, "").replace(",", ".");
-                totalT += parseFloat(valor) || 0;
+                totalT += Number(input.dataset.valor || 0);
             });
 
             document.getElementById("total_general").value = totalT.toLocaleString("es-CO");
         }
+
 
         /* ----------- Navegación con ENTER ----------- */
         document.addEventListener("keydown", function (e) {
@@ -493,6 +605,7 @@
             }
         });
 
+
         /* ----------- Inicialización ----------- */
         document.addEventListener("DOMContentLoaded", () => {
             realizarBusqueda(
@@ -508,7 +621,6 @@
             document.getElementById("fecha_cancelacion").valueAsDate = new Date();
         });
     </script>
-
 </body>
 
 </html>

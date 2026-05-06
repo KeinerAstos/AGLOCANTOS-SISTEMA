@@ -244,221 +244,409 @@
 
     <script src="config.js"></script>
 
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            const input = document.getElementById("searchInput");
-            const idInput = document.getElementById("id_producto_entrada");
-            const resultsContainer = document.getElementById("results");
-            const seccionLotes = document.getElementById("seccion-lotes");
-            const contenedorBotones = document.getElementById("lista-lotes-botones");
-            const idLoteHidden = document.getElementById("id_lote_seleccionado");
-            const precioInput = document.getElementById("precio_compra_lote");
-            const formEntrada = document.getElementById("form_entrada");
-            const formProducto = document.getElementById("form_producto");
-            const fechaCompra = document.getElementById("fecha_compra");
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const input = document.getElementById("searchInput");
+        const idInput = document.getElementById("id_producto_entrada");
+        const resultsContainer = document.getElementById("results");
+        const seccionLotes = document.getElementById("seccion-lotes");
+        const contenedorBotones = document.getElementById("lista-lotes-botones");
+        const idLoteHidden = document.getElementById("id_lote_seleccionado");
+        const precioInput = document.getElementById("precio_compra_lote");
+        const formEntrada = document.getElementById("form_entrada");
+        const formProducto = document.getElementById("form_producto");
+        const fechaCompra = document.getElementById("fecha_compra");
 
-            if (fechaCompra) {
-                fechaCompra.valueAsDate = new Date();
+        console.log("API_URL actual:", API_URL);
+
+        if (fechaCompra) {
+            fechaCompra.valueAsDate = new Date();
+        }
+
+        // ===============================
+        // REGISTRAR ENTRADA INVENTARIO
+        // ===============================
+        formEntrada.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const body = {
+                id_compra: Number(formEntrada.id_compra.value),
+                id_producto: Number(idInput.value),
+                id_lote_seleccionado: idLoteHidden.value ? Number(idLoteHidden.value) : null,
+                cantidad_entrada: Number(formEntrada.cantidad_entrada.value),
+                precio_compra_lote: Number(precioInput.value),
+                fecha_compra: fechaCompra.value
+            };
+
+            if (!body.id_producto) {
+                alert("Selecciona un producto");
+                return;
             }
 
-            formEntrada.addEventListener("submit", async (e) => {
-                e.preventDefault();
+            if (!body.id_compra) {
+                alert("Ingresa el número de factura de compra");
+                return;
+            }
 
-                const body = {
-                    id_compra: formEntrada.id_compra.value,
-                    id_producto: idInput.value,
-                    id_lote_seleccionado: idLoteHidden.value,
-                    cantidad_entrada: formEntrada.cantidad_entrada.value,
-                    precio_compra_lote: precioInput.value,
-                    fecha_compra: fechaCompra.value
-                };
+            if (!body.cantidad_entrada || body.cantidad_entrada <= 0) {
+                alert("La cantidad debe ser mayor a cero");
+                return;
+            }
 
-                if (!body.id_producto) {
-                    alert("Selecciona un producto");
+            if (!body.precio_compra_lote || body.precio_compra_lote <= 0) {
+                alert("El precio de compra debe ser mayor a cero");
+                return;
+            }
+
+            if (!body.fecha_compra) {
+                alert("Selecciona la fecha de ingreso");
+                return;
+            }
+
+            console.log("ENVIANDO ENTRADA:", body);
+
+            try {
+                const res = await fetch(`${API_URL}/inventario/entrada`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(body)
+                });
+
+                const texto = await res.text();
+                console.log("RESPUESTA ENTRADA:", texto);
+
+                let result;
+
+                try {
+                    result = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Entrada no devolvió JSON:", texto);
+                    alert("El servidor devolvió una respuesta no válida al registrar entrada.");
                     return;
                 }
 
-                try {
-                    const res = await fetch(`${API_URL}/inventario/entrada`, {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json"
-                        },
-                        body: JSON.stringify(body)
-                    });
-
-                    const result = await res.json();
-
-                    if (result.success) {
-                        alert("Entrada registrada correctamente");
-                        location.reload();
-                    } else {
-                        console.log("ERROR ENTRADA:", result);
-                        alert(result.message || result.error?.sqlMessage || "Error al registrar entrada");
-                    }
-                } catch (error) {
-                    console.error("ERROR FETCH ENTRADA:", error);
-                    alert("No se pudo conectar con el servidor");
+                if (!res.ok) {
+                    alert(result.message || result.error || "Error HTTP al registrar entrada");
+                    return;
                 }
-            });
 
-            formProducto.addEventListener("submit", async (e) => {
-                e.preventDefault();
+                if (result.success) {
+                    alert(result.message || "Entrada registrada correctamente");
+                    location.reload();
+                } else {
+                    console.log("ERROR ENTRADA:", result);
+                    alert(result.message || result.error || "Error al registrar entrada");
+                }
 
-                const body = {
-                    nombre_producto: formProducto.nombre_producto.value,
-                    stock_inicial: formProducto.stock_inicial.value || 0,
-                    precio_compra_inicial: formProducto.precio_compra_inicial.value || 0
-                };
+            } catch (error) {
+                console.error("ERROR FETCH ENTRADA:", error);
+                alert("No se pudo conectar con el servidor");
+            }
+        });
+
+
+        // ===============================
+        // CREAR PRODUCTO
+        // ===============================
+        formProducto.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const body = {
+                nombre_producto: formProducto.nombre_producto.value.trim(),
+                stock_inicial: Number(formProducto.stock_inicial.value || 0),
+                precio_compra_inicial: Number(formProducto.precio_compra_inicial.value || 0)
+            };
+
+            if (!body.nombre_producto) {
+                alert("Ingresa el nombre del producto");
+                return;
+            }
+
+            if (body.stock_inicial < 0) {
+                alert("El stock inicial no puede ser negativo");
+                return;
+            }
+
+            if (body.stock_inicial > 0 && body.precio_compra_inicial <= 0) {
+                alert("Si agregas stock inicial, debes indicar precio de compra");
+                return;
+            }
+
+            console.log("ENVIANDO PRODUCTO:", body);
+
+            try {
+                const res = await fetch(`${API_URL}/inventario/producto`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(body)
+                });
+
+                const texto = await res.text();
+                console.log("RESPUESTA PRODUCTO:", texto);
+
+                let result;
 
                 try {
-                    const res = await fetch(`${API_URL}/inventario/producto`, {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json"
-                        },
-                        body: JSON.stringify(body)
-                    });
-
-                    const result = await res.json();
-
-                    if (result.success) {
-                        alert("Producto creado correctamente");
-                        location.reload();
-                    } else {
-                        console.log("ERROR PRODUCTO:", result);
-                        alert(result.message || result.error?.sqlMessage || "Error al crear producto");
-                    }
+                    result = JSON.parse(texto);
                 } catch (error) {
-                    console.error("ERROR FETCH PRODUCTO:", error);
-                    alert("No se pudo conectar con el servidor");
+                    console.error("Producto no devolvió JSON:", texto);
+                    alert("El servidor devolvió una respuesta no válida al crear producto.");
+                    return;
                 }
-            });
 
-            input.addEventListener("input", async () => {
-                const query = input.value.trim();
+                if (!res.ok) {
+                    alert(result.message || result.error || "Error HTTP al crear producto");
+                    return;
+                }
 
-                if (!query) {
+                if (result.success) {
+                    alert(result.message || "Producto creado correctamente");
+                    location.reload();
+                } else {
+                    console.log("ERROR PRODUCTO:", result);
+                    alert(result.message || result.error || "Error al crear producto");
+                }
+
+            } catch (error) {
+                console.error("ERROR FETCH PRODUCTO:", error);
+                alert("No se pudo conectar con el servidor");
+            }
+        });
+
+
+        // ===============================
+        // BUSCAR PRODUCTO
+        // ===============================
+        input.addEventListener("input", async () => {
+            const query = input.value.trim();
+
+            if (!query) {
+                resultsContainer.innerHTML = "";
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_URL}/inventario/search?q=${encodeURIComponent(query)}`);
+
+                const texto = await res.text();
+                console.log("RESPUESTA SEARCH INVENTARIO:", texto);
+
+                let data;
+
+                try {
+                    data = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Search inventario no devolvió JSON:", texto);
                     resultsContainer.innerHTML = "";
                     return;
                 }
 
-                try {
-                    const res = await fetch(`${API_URL}/inventario/search?q=${encodeURIComponent(query)}`);
-                    const data = await res.json();
-
-                    resultsContainer.innerHTML = data.map(item => `
-                <li data-id="${item.id_producto}" data-precio="${item.precio_compra || 0}">
-                    <span>${item.nombre}</span>
-                    <small>$${Number(item.precio_compra || 0).toLocaleString("es-CO")}</small>
-                </li>
-            `).join("");
-
-                    resultsContainer.querySelectorAll("li").forEach(li => {
-                        li.onclick = async () => {
-                            input.value = li.querySelector("span").textContent;
-                            idInput.value = li.dataset.id;
-                            precioInput.value = li.dataset.precio;
-                            resultsContainer.innerHTML = "";
-                            idLoteHidden.value = "";
-
-                            try {
-                                const resLotes = await fetch(`${API_URL}/inventario/lotes/${li.dataset.id}`);
-                                const lotes = await resLotes.json();
-
-                                seccionLotes.style.display = "block";
-                                contenedorBotones.innerHTML = "";
-
-                                lotes.forEach(l => {
-                                    const btn = document.createElement("button");
-                                    btn.type = "button";
-                                    btn.className = "btn-lote-card";
-
-                                    const isNegative = Number(l.cantidad_actual) < 0;
-                                    const badgeClass = isNegative ? "bg-rojo" : "bg-verde";
-
-                                    const precioFull = Number(l.precio_compra || 0).toLocaleString("es-CO", {
-                                        style: "currency",
-                                        currency: "COP",
-                                        maximumFractionDigits: 0
-                                    });
-
-                                    btn.innerHTML = `
-                                <span class="lote-precio-big">${precioFull}</span>
-                                <div class="lote-stock-info">
-                                    <span class="status-badge ${badgeClass}">
-                                        ${isNegative ? "Deuda:" : "Stock:"} ${l.cantidad_actual} un.
-                                    </span>
-                                </div>
-                                <div class="lote-footer">
-                                    Entrada original: ${l.fecha_ingreso}
-                                </div>
-                            `;
-
-                                    btn.onclick = () => {
-                                        idLoteHidden.value = l.id_lote;
-                                        precioInput.value = l.precio_compra;
-
-                                        document.querySelectorAll(".btn-lote-card").forEach(b => {
-                                            b.classList.remove("seleccionado");
-                                        });
-
-                                        btn.classList.add("seleccionado");
-                                    };
-
-                                    contenedorBotones.appendChild(btn);
-                                });
-                            } catch (error) {
-                                console.error("ERROR CARGANDO LOTES:", error);
-                                alert("No se pudieron cargar los lotes");
-                            }
-                        };
-                    });
-                } catch (error) {
-                    console.error("ERROR BUSCANDO PRODUCTO:", error);
-                    alert("No se pudo buscar el producto");
+                if (!res.ok) {
+                    console.error("Error buscando producto:", data);
+                    resultsContainer.innerHTML = "";
+                    return;
                 }
-            });
 
-            cargarResumenInventario();
-
-            async function cargarResumenInventario() {
-                try {
-                    const res = await fetch(`${API_URL}/inventario/resumen`);
-                    const data = await res.json();
-
-                    const tbody = document.querySelector("#tabla_inventario tbody");
-                    tbody.innerHTML = "";
-
-                    data.forEach(item => {
-                        const fila = document.createElement("tr");
-
-                        let colorStock = "green";
-
-                        if (Number(item.stock_total) < 0) {
-                            colorStock = "red";
-                        } else if (Number(item.stock_total) === 0) {
-                            colorStock = "orange";
-                        }
-
-                        fila.innerHTML = `
-                    <td>${item.id_producto}</td>
-                    <td>${item.nombre}</td>
-                    <td>$${Number(item.precio_compra || 0).toLocaleString("es-CO")}</td>
-                    <td style="font-weight:bold; color:${colorStock}">
-                        ${item.stock_total} un.
-                    </td>
-                `;
-
-                        tbody.appendChild(fila);
-                    });
-                } catch (error) {
-                    console.error("ERROR CARGANDO RESUMEN:", error);
-                    alert("No se pudo cargar el resumen de inventario");
+                if (!Array.isArray(data) || data.length === 0) {
+                    resultsContainer.innerHTML = `
+                        <li style="padding:10px; color:#64748b;">
+                            No se encontraron productos
+                        </li>
+                    `;
+                    return;
                 }
+
+                resultsContainer.innerHTML = data.map(item => `
+                    <li data-id="${item.id_producto}" data-precio="${item.precio_compra || 0}"
+                        style="padding:10px; cursor:pointer; display:flex; justify-content:space-between; border-bottom:1px solid #f1f5f9;">
+                        <span>${item.nombre}</span>
+                        <small>$${Number(item.precio_compra || 0).toLocaleString("es-CO")}</small>
+                    </li>
+                `).join("");
+
+                resultsContainer.querySelectorAll("li[data-id]").forEach(li => {
+                    li.onclick = async () => {
+                        input.value = li.querySelector("span").textContent;
+                        idInput.value = li.dataset.id;
+                        precioInput.value = li.dataset.precio;
+                        resultsContainer.innerHTML = "";
+                        idLoteHidden.value = "";
+
+                        await cargarLotesProducto(li.dataset.id);
+                    };
+                });
+
+            } catch (error) {
+                console.error("ERROR BUSCANDO PRODUCTO:", error);
+                alert("No se pudo buscar el producto");
             }
         });
-    </script>
+
+
+        // ===============================
+        // CARGAR LOTES DEL PRODUCTO
+        // ===============================
+        async function cargarLotesProducto(idProducto) {
+            try {
+                const resLotes = await fetch(`${API_URL}/inventario/lotes/${idProducto}`);
+
+                const texto = await resLotes.text();
+                console.log("RESPUESTA LOTES INVENTARIO:", texto);
+
+                let lotes;
+
+                try {
+                    lotes = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Lotes inventario no devolvió JSON:", texto);
+                    alert("El servidor devolvió una respuesta inválida al cargar lotes.");
+                    return;
+                }
+
+                if (!resLotes.ok) {
+                    alert(lotes.message || lotes.error || "Error cargando lotes");
+                    return;
+                }
+
+                seccionLotes.style.display = "block";
+                contenedorBotones.innerHTML = "";
+
+                if (!Array.isArray(lotes) || lotes.length === 0) {
+                    contenedorBotones.innerHTML = `
+                        <p style="grid-column: span 2; color:#64748b;">
+                            Este producto todavía no tiene lotes. Se creará uno nuevo con el precio ingresado.
+                        </p>
+                    `;
+                    return;
+                }
+
+                lotes.forEach(l => {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "btn-lote-card";
+
+                    const isNegative = Number(l.cantidad_actual) < 0;
+                    const badgeClass = isNegative ? "bg-rojo" : "bg-verde";
+
+                    const precioFull = Number(l.precio_compra || 0).toLocaleString("es-CO", {
+                        style: "currency",
+                        currency: "COP",
+                        maximumFractionDigits: 0
+                    });
+
+                    btn.innerHTML = `
+                        <span class="lote-precio-big">${precioFull}</span>
+
+                        <div class="lote-stock-info">
+                            <span class="status-badge ${badgeClass}">
+                                ${isNegative ? "Deuda:" : "Stock:"} ${l.cantidad_actual} un.
+                            </span>
+                        </div>
+
+                        <div class="lote-footer">
+                            Entrada original: ${l.fecha_ingreso || "Sin fecha"}
+                        </div>
+                    `;
+
+                    btn.onclick = () => {
+                        idLoteHidden.value = l.id_lote;
+                        precioInput.value = l.precio_compra;
+
+                        document.querySelectorAll(".btn-lote-card").forEach(b => {
+                            b.classList.remove("seleccionado");
+                        });
+
+                        btn.classList.add("seleccionado");
+
+                        console.log("LOTE SELECCIONADO:", {
+                            id_lote: idLoteHidden.value,
+                            precio: precioInput.value
+                        });
+                    };
+
+                    contenedorBotones.appendChild(btn);
+                });
+
+            } catch (error) {
+                console.error("ERROR CARGANDO LOTES:", error);
+                alert("No se pudieron cargar los lotes");
+            }
+        }
+
+
+        // ===============================
+        // RESUMEN INVENTARIO
+        // ===============================
+        cargarResumenInventario();
+
+        async function cargarResumenInventario() {
+            try {
+                const res = await fetch(`${API_URL}/inventario/resumen`);
+
+                const texto = await res.text();
+                console.log("RESPUESTA RESUMEN INVENTARIO:", texto);
+
+                let data;
+
+                try {
+                    data = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Resumen inventario no devolvió JSON:", texto);
+                    alert("El servidor devolvió una respuesta no válida al cargar resumen.");
+                    return;
+                }
+
+                if (!res.ok) {
+                    alert(data.message || data.error || "Error cargando resumen de inventario");
+                    return;
+                }
+
+                const tbody = document.querySelector("#tabla_inventario tbody");
+                tbody.innerHTML = "";
+
+                if (!Array.isArray(data) || data.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="4">No hay productos registrados.</td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                data.forEach(item => {
+                    const fila = document.createElement("tr");
+
+                    let colorStock = "green";
+
+                    if (Number(item.stock_total) < 0) {
+                        colorStock = "red";
+                    } else if (Number(item.stock_total) === 0) {
+                        colorStock = "orange";
+                    }
+
+                    fila.innerHTML = `
+                        <td>${item.id_producto}</td>
+                        <td>${item.nombre}</td>
+                        <td>$${Number(item.precio_compra || 0).toLocaleString("es-CO")}</td>
+                        <td style="font-weight:bold; color:${colorStock}">
+                            ${item.stock_total} un.
+                        </td>
+                    `;
+
+                    tbody.appendChild(fila);
+                });
+
+            } catch (error) {
+                console.error("ERROR CARGANDO RESUMEN:", error);
+                alert("No se pudo cargar el resumen de inventario");
+            }
+        }
+    });
+</script>
 </body>
 
 </html>
