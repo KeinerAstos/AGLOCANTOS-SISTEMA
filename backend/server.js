@@ -19,6 +19,7 @@ app.use('/stock', require('./routes/stock'));
 app.use('/facturas_fianza', require('./routes/facturas_fianza'));
 app.use('/imprimir_pdf_fianza', require('./routes/imprimir_pdf_fianza'));
 app.use('/facturas_cancelar', require('./routes/facturas_cancelar'));
+app.use('/auth', require('./routes/auth'));
 
 // 🔹 SERVIR FRONTEND (DESPUÉS)
 app.use(express.static(path.join(__dirname, '..')));

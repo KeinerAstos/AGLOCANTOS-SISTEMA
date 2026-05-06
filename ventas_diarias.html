@@ -283,76 +283,209 @@
         </div>
     </div>
     <script src="config.js"></script>
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            const input = document.getElementById("searchInput");
-            const resultsContainer = document.getElementById("results");
-            const seccionLotes = document.getElementById("seccion-lotes");
-            const contenedorBotones = document.getElementById("lista-lotes-botones");
-            const idProdInput = document.getElementById("id_producto");
-            const idLoteInput = document.getElementById("id_lote");
-            const form = document.getElementById("form_insertar");
 
-            document.getElementById("fecha_venta").valueAsDate = new Date();
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const input = document.getElementById("searchInput");
+        const resultsContainer = document.getElementById("results");
+        const seccionLotes = document.getElementById("seccion-lotes");
+        const contenedorBotones = document.getElementById("lista-lotes-botones");
+        const idProdInput = document.getElementById("id_producto");
+        const idLoteInput = document.getElementById("id_lote");
+        const form = document.getElementById("form_insertar");
 
-            // 1. Buscador
-            input.addEventListener("input", async () => {
-                const query = input.value.trim();
-                if (query.length === 0) { resultsContainer.innerHTML = ""; return; }
-                const response = await fetch(`${API_URL}/productos/search?q=${encodeURIComponent(query)}`);
-                const results = await response.json();
-                resultsContainer.innerHTML = results.map(item => `
-                    <li onclick="seleccionarProducto(${item.id_producto}, '${item.nombre}')">${item.nombre}</li>
-                `).join("");
-            });
+        document.getElementById("fecha_venta").valueAsDate = new Date();
 
-            window.seleccionarProducto = async (id, nombre) => {
-                input.value = nombre;
-                idProdInput.value = id;
+        console.log("API_URL actual:", API_URL);
+
+        // ===============================
+        // 1. BUSCADOR DE PRODUCTOS
+        // ===============================
+        input.addEventListener("input", async () => {
+            const query = input.value.trim();
+
+            if (query.length === 0) {
                 resultsContainer.innerHTML = "";
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/productos/search?q=${encodeURIComponent(query)}`);
+
+                const texto = await response.text();
+                console.log("RESPUESTA PRODUCTOS:", texto);
+
+                let results;
+
+                try {
+                    results = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Productos no devolvió JSON:", texto);
+                    resultsContainer.innerHTML = "";
+                    return;
+                }
+
+                if (!Array.isArray(results)) {
+                    console.error("La respuesta de productos no es un array:", results);
+                    resultsContainer.innerHTML = "";
+                    return;
+                }
+
+                resultsContainer.innerHTML = results.map(item => `
+                    <li onclick="seleccionarProducto(${item.id_producto}, '${String(item.nombre).replace(/'/g, "\\'")}')">
+                        ${item.nombre}
+                    </li>
+                `).join("");
+
+            } catch (error) {
+                console.error("Error buscando productos:", error);
+                resultsContainer.innerHTML = "";
+            }
+        });
+
+
+        // ===============================
+        // 2. SELECCIONAR PRODUCTO Y CARGAR LOTES
+        // ===============================
+        window.seleccionarProducto = async (id, nombre) => {
+            input.value = nombre;
+            idProdInput.value = id;
+            idLoteInput.value = "";
+            resultsContainer.innerHTML = "";
+            contenedorBotones.innerHTML = "";
+            seccionLotes.style.display = "none";
+
+            try {
                 const res = await fetch(`${API_URL}/lotes/${id}`);
-                const lotes = await res.json();
+
+                const texto = await res.text();
+                console.log("RESPUESTA LOTES:", texto);
+
+                let lotes;
+
+                try {
+                    lotes = JSON.parse(texto);
+                } catch (error) {
+                    console.error("Lotes no devolvió JSON:", texto);
+                    alert("Error cargando lotes. El servidor no devolvió JSON.");
+                    return;
+                }
+
+                if (!res.ok) {
+                    alert(lotes.message || lotes.error || "Error cargando lotes");
+                    return;
+                }
+
+                if (!Array.isArray(lotes) || lotes.length === 0) {
+                    alert("Este producto no tiene lotes disponibles");
+                    return;
+                }
+
                 seccionLotes.style.display = "block";
                 contenedorBotones.innerHTML = "";
+
                 lotes.forEach(l => {
                     const btn = document.createElement("button");
-                    btn.type = "button"; btn.className = "btn-lote-card";
-                    const esNegativo = l.cantidad_actual < 0;
-                    // Busca esta parte en tu script y actualízala:
+                    btn.type = "button";
+                    btn.className = "btn-lote-card";
+
+                    const cantidadActual = Number(l.cantidad_actual);
+                    const esNegativo = cantidadActual < 0;
+
                     btn.innerHTML = `
-    <div class="lote-precio">$${Number(l.precio_compra).toLocaleString('es-CO')}</div>
-    <div>
-        <span class="badge-stock ${esNegativo ? 'stock-negativo' : 'stock-positivo'}">
-            ${esNegativo ? 'DEUDA' : 'STOCK'}: ${l.cantidad_actual} un.
-        </span>
-    </div>
-    <div class="lote-fecha">Entrada: ${l.fecha_ingreso}</div>
-`;
+                        <div class="lote-precio">
+                            $${Number(l.precio_compra).toLocaleString('es-CO')}
+                        </div>
+
+                        <div>
+                            <span class="badge-stock ${esNegativo ? 'stock-negativo' : 'stock-positivo'}">
+                                ${esNegativo ? 'DEUDA' : 'STOCK'}: ${cantidadActual} un.
+                            </span>
+                        </div>
+
+                        <div class="lote-fecha">
+                            Entrada: ${l.fecha_ingreso || 'Sin fecha'}
+                        </div>
+                    `;
+
                     btn.onclick = () => {
                         idLoteInput.value = l.id_lote;
-                        document.querySelectorAll(".btn-lote-card").forEach(b => b.classList.remove("seleccionado"));
+
+                        document.querySelectorAll(".btn-lote-card").forEach(b => {
+                            b.classList.remove("seleccionado");
+                        });
+
                         btn.classList.add("seleccionado");
+
+                        console.log("LOTE SELECCIONADO:", {
+                            id_producto: idProdInput.value,
+                            id_lote: idLoteInput.value
+                        });
                     };
+
                     contenedorBotones.appendChild(btn);
                 });
+
+            } catch (error) {
+                console.error("Error cargando lotes:", error);
+                alert("No se pudieron cargar los lotes");
+            }
+        };
+
+
+        // ===============================
+        // 3. REGISTRAR VENTA
+        // ===============================
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            if (!idProdInput.value) {
+                alert("Selecciona un producto");
+                return;
+            }
+
+            if (!idLoteInput.value) {
+                alert("Selecciona un lote");
+                return;
+            }
+
+            const cantidadVenta = Number(document.getElementById("cantidad_venta").value);
+            const precioVenta = Number(document.getElementById("precio_venta").value);
+            const fechaVenta = document.getElementById("fecha_venta").value;
+
+            if (!cantidadVenta || cantidadVenta <= 0) {
+                alert("La cantidad debe ser mayor a cero");
+                return;
+            }
+
+            if (!precioVenta || precioVenta <= 0) {
+                alert("El precio de venta debe ser mayor a cero");
+                return;
+            }
+
+            if (!fechaVenta) {
+                alert("Selecciona una fecha");
+                return;
+            }
+
+            const payload = {
+                id_producto: Number(idProdInput.value),
+                id_lote: Number(idLoteInput.value),
+                cantidad_venta: cantidadVenta,
+                precio_venta: precioVenta,
+                fecha_venta: fechaVenta
             };
 
-            // 2. Registro AJAX
-            form.addEventListener("submit", async (e) => {
-                e.preventDefault();
-                if (!idLoteInput.value) return alert("Selecciona un lote");
+            console.log("ENVIANDO VENTA A:", `${API_URL}/ventas`);
+            console.log("PAYLOAD VENTA:", payload);
+
+            try {
                 const response = await fetch(`${API_URL}/ventas`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json"
                     },
-                    body: JSON.stringify({
-                        id_producto: idProdInput.value,
-                        id_lote: idLoteInput.value,
-                        cantidad_venta: document.getElementById("cantidad_venta").value,
-                        precio_venta: document.getElementById("precio_venta").value,
-                        fecha_venta: document.getElementById("fecha_venta").value
-                    })
+                    body: JSON.stringify(payload)
                 });
 
                 const texto = await response.text();
@@ -377,92 +510,197 @@
                 }
 
                 if (result.success) {
-                    alert(result.message || "Venta registrada");
-                    location.reload();
-                } else {
-                    alert(result.message || "Error al registrar venta");
-                    console.log("ERROR BACKEND:", result);
+                    alert(result.message || "Venta registrada correctamente");
+
+                    form.reset();
+                    document.getElementById("fecha_venta").valueAsDate = new Date();
+                    idProdInput.value = "";
+                    idLoteInput.value = "";
+                    input.value = "";
+                    contenedorBotones.innerHTML = "";
+                    seccionLotes.style.display = "none";
+
+                    return;
                 }
-            });
+
+                alert(result.message || "Error al registrar venta");
+                console.log("ERROR BACKEND:", result);
+
+            } catch (error) {
+                console.error("Error conectando con /ventas:", error);
+                alert("No se pudo conectar con el servidor");
+            }
         });
+    });
 
-        // 3. Funciones Historial
-        function abrirModal() {
-            document.getElementById("modalHistorial").style.display = "block";
-            cargarBloques();
-        }
-        function cerrarModal() { document.getElementById("modalHistorial").style.display = "none"; }
 
-        async function cargarBloques() {
-            const contenedor = document.getElementById("bodyHistorialBloques");
-            contenedor.innerHTML = "<p style='text-align:center;'>Cargando registros...</p>";
+    // ===============================
+    // 4. MODAL HISTORIAL
+    // ===============================
+    function abrirModal() {
+        document.getElementById("modalHistorial").style.display = "block";
+        cargarBloques();
+    }
+
+    function cerrarModal() {
+        document.getElementById("modalHistorial").style.display = "none";
+    }
+
+
+    // ===============================
+    // 5. CARGAR HISTORIAL
+    // ===============================
+    async function cargarBloques() {
+        const contenedor = document.getElementById("bodyHistorialBloques");
+        contenedor.innerHTML = "<p style='text-align:center;'>Cargando registros...</p>";
+
+        try {
+            const res = await fetch(`${API_URL}/ventas`);
+
+            const texto = await res.text();
+            console.log("RESPUESTA HISTORIAL:", texto);
+
+            let data;
 
             try {
-                const res = await fetch(`${API_URL}/ventas`);
-                const data = await res.json();
-
-                const grupos = data.reduce((acc, v) => {
-                    if (!acc[v.fecha_venta]) acc[v.fecha_venta] = [];
-                    acc[v.fecha_venta].push(v);
-                    return acc;
-                }, {});
-
-                contenedor.innerHTML = "";
-                Object.keys(grupos).sort().reverse().forEach(fecha => {
-                    const ventas = grupos[fecha];
-                    let totalDia = 0;
-
-                    const card = document.createElement("div");
-                    card.className = "dia-card"; // Por defecto cerrado
-
-                    // Calcular total y crear filas
-                    let htmlVentas = ventas.map(v => {
-                        totalDia += parseFloat(v.total_venta);
-                        return `
-                    <div class="item-venta">
-                        <span><b>${v.nombre}</b> (x${v.cantidad_venta})</span>
-                        <div>
-                            <span style="margin-right:10px;">$${Number(v.total_venta).toLocaleString('es-CO')}</span>
-                            <button onclick="eliminarVenta(${v.id_venta})" style="background:#fee2e2; color:#991b1b; border:none; padding:4px 8px; border-radius:5px; cursor:pointer;">✕</button>
-                        </div>
-                    </div>`;
-                    }).join("");
-
-                    card.innerHTML = `
-                <div class="dia-header" onclick="this.parentElement.classList.toggle('abierto')">
-                    <span>📅 ${fecha} <small style="font-weight:400; color:#64748b; margin-left:10px;">(${ventas.length} ventas)</small></span>
-                    <span class="dia-total-mini">$${Number(totalDia).toLocaleString('es-CO')}</span>
-                </div>
-                <div class="dia-detalle">
-                    ${htmlVentas}
-                    <div style="text-align:right; margin-top:15px; padding-top:10px; border-top:2px solid #f1f5f9; font-weight:800;">
-                        RESUMEN DEL DÍA: $${Number(totalDia).toLocaleString('es-CO')}
-                    </div>
-                </div>
-            `;
-                    contenedor.appendChild(card);
-                });
-            } catch (e) {
-                contenedor.innerHTML = "Error al cargar el historial.";
+                data = JSON.parse(texto);
+            } catch (error) {
+                console.error("Historial no devolvió JSON:", texto);
+                contenedor.innerHTML = "El servidor devolvió una respuesta no válida.";
+                return;
             }
+
+            if (!res.ok) {
+                contenedor.innerHTML = data.message || data.error || "Error al cargar historial.";
+                return;
+            }
+
+            if (!Array.isArray(data) || data.length === 0) {
+                contenedor.innerHTML = "<p style='text-align:center;'>No hay ventas registradas.</p>";
+                return;
+            }
+
+            const grupos = data.reduce((acc, v) => {
+                const fecha = v.fecha_venta || "Sin fecha";
+
+                if (!acc[fecha]) {
+                    acc[fecha] = [];
+                }
+
+                acc[fecha].push(v);
+                return acc;
+            }, {});
+
+            contenedor.innerHTML = "";
+
+            Object.keys(grupos).sort().reverse().forEach(fecha => {
+                const ventas = grupos[fecha];
+                let totalDia = 0;
+
+                const card = document.createElement("div");
+                card.className = "dia-card";
+
+                let htmlVentas = ventas.map(v => {
+                    const totalVenta = Number(v.total_venta || 0);
+                    totalDia += totalVenta;
+
+                    return `
+                        <div class="item-venta">
+                            <span>
+                                <b>${v.nombre}</b> 
+                                (x${v.cantidad_venta})
+                            </span>
+
+                            <div>
+                                <span style="margin-right:10px;">
+                                    $${totalVenta.toLocaleString('es-CO')}
+                                </span>
+
+                                <button 
+                                    onclick="eliminarVenta(${v.id_venta})" 
+                                    style="background:#fee2e2; color:#991b1b; border:none; padding:4px 8px; border-radius:5px; cursor:pointer;">
+                                    ✕
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join("");
+
+                card.innerHTML = `
+                    <div class="dia-header" onclick="this.parentElement.classList.toggle('abierto')">
+                        <span>
+                            📅 ${fecha}
+                            <small style="font-weight:400; color:#64748b; margin-left:10px;">
+                                (${ventas.length} ventas)
+                            </small>
+                        </span>
+
+                        <span class="dia-total-mini">
+                            $${Number(totalDia).toLocaleString('es-CO')}
+                        </span>
+                    </div>
+
+                    <div class="dia-detalle">
+                        ${htmlVentas}
+
+                        <div style="text-align:right; margin-top:15px; padding-top:10px; border-top:2px solid #f1f5f9; font-weight:800;">
+                            RESUMEN DEL DÍA: $${Number(totalDia).toLocaleString('es-CO')}
+                        </div>
+                    </div>
+                `;
+
+                contenedor.appendChild(card);
+            });
+
+        } catch (error) {
+            console.error("Error cargando historial:", error);
+            contenedor.innerHTML = "Error al cargar el historial.";
         }
+    }
 
-        async function eliminarVenta(id) {
-            if (!confirm("¿Eliminar venta?")) return;
 
+    // ===============================
+    // 6. ELIMINAR VENTA
+    // ===============================
+    async function eliminarVenta(id) {
+        if (!confirm("¿Eliminar venta?")) return;
+
+        try {
             const res = await fetch(`${API_URL}/ventas/${id}`, {
                 method: "DELETE"
             });
 
-            const result = await res.json();
+            const texto = await res.text();
+            console.log("RESPUESTA ELIMINAR:", texto);
+
+            let result;
+
+            try {
+                result = JSON.parse(texto);
+            } catch (error) {
+                console.error("Eliminar no devolvió JSON:", texto);
+                alert("El servidor devolvió una respuesta no válida al eliminar.");
+                return;
+            }
+
+            if (!res.ok) {
+                alert(result.message || result.error || "Error eliminando venta");
+                return;
+            }
 
             if (result.success) {
+                alert(result.message || "Venta eliminada correctamente");
                 cargarBloques();
             } else {
-                alert("Error: " + result.message);
+                alert(result.message || "Error eliminando venta");
             }
+
+        } catch (error) {
+            console.error("Error eliminando venta:", error);
+            alert("No se pudo conectar con el servidor para eliminar");
         }
-    </script>
+    }
+</script>
 </body>
 
 </html>

@@ -1,29 +1,679 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Formulario de Inserción de Datos</title>
-    <link rel="stylesheet" href="styles.css"> <!-- Si tienes un archivo CSS para el estilo -->
-    <script src="funciones.js" defer></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>sTr — Sistema de Inventario</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="diseño.css" />
+
+    <style>
+        /* ─── VARIABLES ─────────────────────────────────────────── */
+        :root {
+            --bg:          #080b10;
+            --surface:     #0f1419;
+            --surface2:    #161d27;
+            --border:      #1e2a38;
+            --accent:      #f0a500;
+            --accent-dim:  #b87a00;
+            --accent-glow: rgba(240, 165, 0, 0.18);
+            --text:        #e8edf3;
+            --text-muted:  #5a6a7e;
+            --text-subtle: #8fa3bb;
+            --red:         #e05252;
+            --green:       #3ecf8e;
+            --red-bg:      rgba(224, 82, 82, 0.12);
+            --green-bg:    rgba(62, 207, 142, 0.12);
+        }
+
+        /* ─── RESET ─────────────────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ─── GRID TEXTURE ──────────────────────────────────────── */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(240,165,0,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(240,165,0,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ─── LOGIN WRAPPER ─────────────────────────────────────── */
+        .login-wrapper {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Glow blob */
+        .login-wrapper::after {
+            content: '';
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(240,165,0,0.07) 0%, transparent 70%);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        /* ─── LOGIN CARD ────────────────────────────────────────── */
+        .login-card {
+            width: 100%;
+            max-width: 440px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 48px 40px 40px;
+            position: relative;
+            animation: slideUp 0.5s cubic-bezier(0.22,1,0.36,1) both;
+            box-shadow:
+                0 0 0 1px rgba(240,165,0,0.05),
+                0 24px 60px rgba(0,0,0,0.5);
+        }
+
+        /* top accent bar */
+        .login-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 40px; right: 40px;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+            border-radius: 0 0 4px 4px;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(32px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ─── LOGO / BRAND ──────────────────────────────────────── */
+        .brand {
+            text-align: center;
+            margin-bottom: 36px;
+        }
+
+        .brand-logo {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 64px;
+            letter-spacing: 6px;
+            line-height: 1;
+            background: linear-gradient(135deg, var(--accent) 0%, #ffd060 60%, var(--accent-dim) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: inline-block;
+            filter: drop-shadow(0 0 24px rgba(240,165,0,0.35));
+        }
+
+        .brand-tagline {
+            font-size: 11px;
+            font-family: 'DM Mono', monospace;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* ─── FORM ──────────────────────────────────────────────── */
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 11px;
+            font-family: 'DM Mono', monospace;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 13px 16px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 15px;
+            transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+            outline: none;
+        }
+
+        .form-group input:focus {
+            border-color: var(--accent);
+            background: #121920;
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .form-group input::placeholder {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        /* ─── SUBMIT BUTTON ─────────────────────────────────────── */
+        .btn-login {
+            width: 100%;
+            padding: 14px;
+            margin-top: 8px;
+            border: none;
+            border-radius: 10px;
+            background: var(--accent);
+            color: #000;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-login::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(255,255,255,0.12) 0%, transparent 100%);
+            border-radius: inherit;
+        }
+
+        .btn-login:hover {
+            background: #fdb800;
+            box-shadow: 0 4px 20px rgba(240,165,0,0.4);
+            transform: translateY(-1px);
+        }
+
+        .btn-login:active {
+            transform: translateY(0);
+        }
+
+        /* ─── REGISTRO LINK ─────────────────────────────────────── */
+        .register-link {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .register-link button {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13px;
+            cursor: pointer;
+            transition: color 0.2s;
+            padding: 0;
+        }
+
+        .register-link button:hover {
+            color: var(--accent);
+        }
+
+        .register-link button span {
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        /* ─── MESSAGES ──────────────────────────────────────────── */
+        .msg {
+            margin-top: 16px;
+            padding: 12px 16px;
+            border-radius: 10px;
+            display: none;
+            font-size: 13px;
+            font-family: 'DM Mono', monospace;
+            letter-spacing: 0.3px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-6px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .msg.error {
+            display: block;
+            background: var(--red-bg);
+            color: var(--red);
+            border: 1px solid rgba(224, 82, 82, 0.25);
+        }
+
+        .msg.success {
+            display: block;
+            background: var(--green-bg);
+            color: var(--green);
+            border: 1px solid rgba(62, 207, 142, 0.25);
+        }
+
+        /* ─── APP CONTAINER ─────────────────────────────────────── */
+        .app-container {
+            display: none;
+            min-height: 100vh;
+            flex-direction: column;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ─── HEADER / NAV ──────────────────────────────────────── */
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-wrap: wrap;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            min-height: 64px;
+        }
+
+        /* Logo in header */
+        .header-brand {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 28px;
+            letter-spacing: 4px;
+            background: linear-gradient(135deg, var(--accent), #ffd060);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-right: 16px;
+            padding-right: 20px;
+            border-right: 1px solid var(--border);
+        }
+
+        .nav-btn {
+            padding: 8px 14px;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-subtle);
+            cursor: pointer;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .nav-btn:hover {
+            background: var(--surface2);
+            border-color: var(--border);
+            color: var(--text);
+        }
+
+        .nav-btn:active {
+            transform: scale(0.97);
+        }
+
+        /* Icon-like dot per button */
+        .nav-btn::before {
+            content: '›';
+            margin-right: 6px;
+            color: var(--accent);
+            font-size: 16px;
+            line-height: 1;
+            vertical-align: -1px;
+        }
+
+        .btn-logout {
+            margin-left: auto !important;
+            color: var(--red) !important;
+            border-color: rgba(224,82,82,0.2) !important;
+        }
+
+        .btn-logout::before {
+            content: '⏻';
+            color: var(--red) !important;
+        }
+
+        .btn-logout:hover {
+            background: var(--red-bg) !important;
+            border-color: rgba(224,82,82,0.4) !important;
+            color: var(--red) !important;
+        }
+
+        /* ─── MAIN CONTENT ──────────────────────────────────────── */
+        .contenido {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 60px 24px;
+            text-align: center;
+        }
+
+        .contenido-inner {
+            max-width: 600px;
+        }
+
+        .contenido h2 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 42px;
+            letter-spacing: 4px;
+            color: var(--text);
+            margin-bottom: 10px;
+        }
+
+        .contenido p {
+            color: var(--text-muted);
+            font-size: 14px;
+            font-family: 'DM Mono', monospace;
+            letter-spacing: 1px;
+        }
+
+        /* Status badge */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            padding: 6px 16px;
+            font-size: 12px;
+            font-family: 'DM Mono', monospace;
+            color: var(--text-muted);
+            margin-bottom: 32px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--green);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Module grid cards */
+        .module-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-top: 36px;
+            text-align: left;
+        }
+
+        .module-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px;
+            cursor: pointer;
+            transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+        }
+
+        .module-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-3px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+
+        .module-card-icon {
+            font-size: 20px;
+            margin-bottom: 10px;
+        }
+
+        .module-card-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+
+        .module-card-desc {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: 'DM Mono', monospace;
+        }
+
+        #resultado { margin-top: 20px; }
+
+        /* ─── RESPONSIVE ─────────────────────────────────────────── */
+        @media (max-width: 600px) {
+            .login-card { padding: 36px 24px 28px; }
+            .brand-logo { font-size: 52px; }
+            header { padding: 0 12px; gap: 2px; }
+            .nav-btn { padding: 7px 10px; font-size: 12px; }
+            .header-brand { margin-right: 8px; padding-right: 12px; font-size: 22px; }
+        }
+    </style>
 </head>
+
 <body>
-    <header>
-        <button onclick="window.location.href='ventas_diarias.html'">Ventas diarias</button>
-        <button onclick="window.location.href='promedio_mensual.html'">Promedio mensual</button>
-        <button onclick="window.location.href='inventario.html'">Inventario</button>
-        <button onclick="window.location.href='stock.html'">Stock</button>
-        <button onclick="window.location.href='clientes.html'">clientes</button>
-        <button onclick="window.location.href='facturas_fianza.html'">Facturas para fianza</button>
-    </header>
 
-    <div id="resultado"></div>  
+    <!-- ═══════════════════ LOGIN ════════════════════════════ -->
+    <div id="loginWrapper" class="login-wrapper">
+        <div class="login-card">
 
-    
+            <div class="brand">
+                <div class="brand-logo">sTr</div>
+                <div class="brand-tagline">Sistema de Gestión de Inventario</div>
+            </div>
 
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="usuario">Usuario o correo</label>
+                    <input type="text" id="usuario" name="usuario" placeholder="ejemplo@correo.com" required />
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Contraseña</label>
+                    <input type="password" id="password" name="password" placeholder="••••••••" required />
+                </div>
+
+                <button type="submit" class="btn-login">Ingresar al sistema</button>
+            </form>
+
+            <div id="mensajeLogin" class="msg"></div>
+
+            <div class="register-link">
+                <button type="button" onclick="window.location.href='registro.html'">
+                    ¿No tienes cuenta? <span>Crear cuenta</span>
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+
+    <!-- ═══════════════════ APLICACIÓN ══════════════════════ -->
+    <div id="appContainer" class="app-container">
+
+        <header>
+            <span class="header-brand">sTr</span>
+
+            <button class="nav-btn" onclick="window.location.href='ventas_diarias.html'">Ventas diarias</button>
+            <button class="nav-btn" onclick="window.location.href='promedio_mensual.html'">Promedio mensual</button>
+            <button class="nav-btn" onclick="window.location.href='inventario.html'">Inventario</button>
+            <button class="nav-btn" onclick="window.location.href='stock.html'">Stock</button>
+            <button class="nav-btn" onclick="window.location.href='clientes.html'">Clientes</button>
+            <button class="nav-btn" onclick="window.location.href='facturas_fianza.html'">Facturas para fianza</button>
+            <button class="nav-btn" onclick="window.location.href='factura_cancelar.html'">Cancelar factura</button>
+            <button class="nav-btn btn-logout" onclick="cerrarSesion()">Cerrar sesión</button>
+        </header>
+
+        <div class="contenido">
+            <div class="contenido-inner">
+                <div class="status-badge">
+                    <span class="status-dot"></span>
+                    Sistema operativo
+                </div>
+                <h2>Bienvenido al sistema</h2>
+                <p>Selecciona un módulo para comenzar</p>
+
+                <!-- Accesos rápidos visuales -->
+                <div class="module-grid">
+                    <div class="module-card" onclick="window.location.href='ventas_diarias.html'">
+                        <div class="module-card-icon">📊</div>
+                        <div class="module-card-title">Ventas diarias</div>
+                        <div class="module-card-desc">Registro del día</div>
+                    </div>
+                    <div class="module-card" onclick="window.location.href='promedio_mensual.html'">
+                        <div class="module-card-icon">📈</div>
+                        <div class="module-card-title">Promedio mensual</div>
+                        <div class="module-card-desc">Análisis mensual</div>
+                    </div>
+                    <div class="module-card" onclick="window.location.href='inventario.html'">
+                        <div class="module-card-icon">📦</div>
+                        <div class="module-card-title">Inventario</div>
+                        <div class="module-card-desc">Gestión de productos</div>
+                    </div>
+                    <div class="module-card" onclick="window.location.href='stock.html'">
+                        <div class="module-card-icon">🗃️</div>
+                        <div class="module-card-title">Stock</div>
+                        <div class="module-card-desc">Control de existencias</div>
+                    </div>
+                    <div class="module-card" onclick="window.location.href='clientes.html'">
+                        <div class="module-card-icon">👥</div>
+                        <div class="module-card-title">Clientes</div>
+                        <div class="module-card-desc">Base de clientes</div>
+                    </div>
+                    <div class="module-card" onclick="window.location.href='facturas_fianza.html'">
+                        <div class="module-card-icon">🧾</div>
+                        <div class="module-card-title">Facturas fianza</div>
+                        <div class="module-card-desc">Documentos</div>
+                    </div>
+                    <div class="module-card" onclick="window.location.href='factura_cancelar.html'">
+                        <div class="module-card-icon">❌</div>
+                        <div class="module-card-title">Cancelar factura</div>
+                        <div class="module-card-desc">Anulaciones</div>
+                    </div>
+                </div>
+
+                <div id="resultado"></div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- ═══════════════════ SCRIPTS ══════════════════════════ -->
+    <script src="config.js"></script>
     <script>
-        // Asegúrate de que el script se carga correctamente
-        console.log("Script cargado correctamente");
+        const loginWrapper  = document.getElementById("loginWrapper");
+        const appContainer  = document.getElementById("appContainer");
+        const loginForm     = document.getElementById("loginForm");
+        const mensajeLogin  = document.getElementById("mensajeLogin");
+
+        /* ── Al cargar ── */
+        document.addEventListener("DOMContentLoaded", () => {
+            const token = localStorage.getItem("token");
+            if (token) {
+                mostrarSistema();
+            } else {
+                mostrarLogin();
+            }
+            console.log("Index cargado correctamente");
+        });
+
+        /* ── Submit login ── */
+        loginForm.addEventListener("submit", async function (e) {
+            e.preventDefault();
+
+            const usuario  = document.getElementById("usuario").value.trim();
+            const password = document.getElementById("password").value.trim();
+
+            if (!usuario || !password) {
+                mostrarMensaje("Debe ingresar usuario y contraseña", "error");
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/auth/login`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        usuario: usuario,
+                        email:   usuario,
+                        password: password
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    mostrarMensaje(data.message || data.error || "Credenciales incorrectas", "error");
+                    return;
+                }
+
+                const token = data.token || data.accessToken || data.access_token;
+
+                if (!token) {
+                    mostrarMensaje("El backend respondió correctamente, pero no devolvió token", "error");
+                    console.log("Respuesta del backend:", data);
+                    return;
+                }
+
+                localStorage.setItem("token", token);
+
+                if (data.usuario || data.user) {
+                    localStorage.setItem("usuario", JSON.stringify(data.usuario || data.user));
+                }
+
+                mostrarMensaje("Inicio de sesión correcto", "success");
+
+                setTimeout(() => { mostrarSistema(); }, 500);
+
+            } catch (error) {
+                console.error("Error en login:", error);
+                mostrarMensaje("No se pudo conectar con el servidor", "error");
+            }
+        });
+
+        /* ── Helpers ── */
+        function mostrarLogin() {
+            loginWrapper.style.display  = "flex";
+            appContainer.style.display  = "none";
+        }
+
+        function mostrarSistema() {
+            loginWrapper.style.display  = "none";
+            appContainer.style.display  = "flex";
+        }
+
+        function cerrarSesion() {
+            localStorage.removeItem("token");
+            localStorage.removeItem("usuario");
+            window.location.href = "index.html";
+        }
+
+        function mostrarMensaje(texto, tipo) {
+            mensajeLogin.textContent = texto;
+            mensajeLogin.className   = "msg " + tipo;
+        }
     </script>
+
 </body>
-</html>     
+</html>
