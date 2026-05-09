@@ -1,120 +1,376 @@
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gestión de Inventario - Aglo Cantos</title>
     <link rel="stylesheet" href="diseño.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
     <style>
-        /* Contenedor principal de la sección de lotes */
-        /* Contenedor principal de la sección de lotes */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #0d0f1a;
+            --panel: #12152a;
+            --panel-2: #161929;
+            --border: #1e2340;
+            --border-soft: #2a2f52;
+            --text: #e2e4ef;
+            --muted: #8b90b0;
+            --muted-2: #5a5f7d;
+            --blue: #4f8cff;
+            --green: #10b981;
+            --orange: #f97316;
+            --purple: #a855f7;
+            --red: #ef4444;
+            --yellow: #fbbf24;
+        }
+
+        body {
+            font-family: 'DM Sans', Arial, sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(79, 140, 255, .12), transparent 32%),
+                radial-gradient(circle at bottom right, rgba(168, 85, 247, .10), transparent 28%),
+                var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        #keinerprue {
+            background: rgba(18, 21, 42, .92);
+            border-bottom: 1px solid var(--border);
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            backdrop-filter: blur(12px);
+        }
+
+        #keinerprue button {
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13px;
+            padding: 14px 12px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all .2s ease;
+        }
+
+        #keinerprue button:hover { color: var(--text); border-bottom-color: var(--blue); }
+        #keinerprue button:nth-child(3) { color: #fff; border-bottom-color: var(--green); }
+        #logo { margin-left: auto; height: 36px; border-radius: 6px; object-fit: cover; }
+
+        .main { padding: 28px 28px 44px; max-width: 1280px; margin: 0 auto; }
+
+        .page-head {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        .page-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 6px;
+            letter-spacing: -.4px;
+        }
+
+        .page-sub { font-size: 13px; color: var(--muted-2); }
+
+        .page-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(16, 185, 129, .10);
+            color: var(--green);
+            border: 1px solid rgba(16, 185, 129, .20);
+            font-size: 12px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .card {
+            background: linear-gradient(180deg, rgba(255,255,255,.02), transparent), var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            inset: 0 0 auto 0;
+            height: 3px;
+        }
+        .card.productos::before { background: linear-gradient(90deg, var(--blue), #7b5ea7); }
+        .card.stock::before { background: linear-gradient(90deg, var(--green), #34d399); }
+        .card.alertas::before { background: linear-gradient(90deg, var(--red), var(--orange)); }
+        .card.valor::before { background: linear-gradient(90deg, var(--purple), #ec4899); }
+
+        .card-icon {
+            width: 38px;
+            height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            font-size: 18px;
+            margin-bottom: 12px;
+        }
+        .productos .card-icon { background: rgba(79,140,255,.12); }
+        .stock .card-icon { background: rgba(16,185,129,.12); }
+        .alertas .card-icon { background: rgba(239,68,68,.12); }
+        .valor .card-icon { background: rgba(168,85,247,.12); }
+
+        .card-label {
+            font-size: 11px;
+            color: var(--muted-2);
+            text-transform: uppercase;
+            letter-spacing: .7px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .card-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 22px;
+            font-weight: 600;
+            color: #fff;
+            letter-spacing: -.5px;
+        }
+
+        .layout-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.45fr) minmax(330px, .85fr);
+            gap: 20px;
+            align-items: start;
+            margin-bottom: 24px;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: visible;
+            box-shadow: 0 18px 40px rgba(0,0,0,.18);
+        }
+
+        .panel-header {
+            padding: 20px 24px 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .panel-title {
+            font-size: 15px;
+            color: #d9dcec;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .panel-subtitle { font-size: 12px; color: var(--muted-2); }
+        .panel-body { padding: 22px 24px 24px; }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .form-item { display: flex; flex-direction: column; gap: 8px; position: relative; }
+        .span-2 { grid-column: span 2; }
+
+        label {
+            font-size: 11px;
+            color: var(--muted-2);
+            text-transform: uppercase;
+            letter-spacing: .7px;
+            font-weight: 700;
+        }
+
+        input {
+            width: 100%;
+            background: #0d0f1a;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            color: var(--text);
+            padding: 12px 13px;
+            outline: none;
+            font-family: 'DM Sans', sans-serif;
+            transition: border-color .2s, box-shadow .2s, background .2s;
+        }
+
+        input::placeholder { color: #4f5573; }
+        input:focus {
+            border-color: rgba(79,140,255,.85);
+            box-shadow: 0 0 0 3px rgba(79,140,255,.12);
+            background: #101327;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 10px;
+            padding: 14px 16px;
+            color: white;
+            font-weight: 800;
+            letter-spacing: .3px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: transform .15s, filter .15s;
+        }
+        .btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+        .btn-primary { background: linear-gradient(90deg, #059669, var(--green)); }
+        .btn-secondary { background: linear-gradient(90deg, #4f46e5, var(--blue)); }
+
+        #results {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            width: 100%;
+            background: #101327;
+            border: 1px solid var(--border-soft);
+            border-radius: 10px;
+            list-style: none;
+            padding: 6px;
+            z-index: 60;
+            max-height: 260px;
+            overflow-y: auto;
+            box-shadow: 0 18px 35px rgba(0,0,0,.35);
+        }
+        #results:empty { display: none; }
+        .result-item, .result-empty {
+            padding: 10px 11px;
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            border-radius: 8px;
+            color: var(--text);
+            cursor: pointer;
+        }
+        .result-item:hover { background: rgba(79,140,255,.10); }
+        .result-item small { color: var(--green); font-family: 'JetBrains Mono', monospace; }
+        .result-empty { color: var(--muted-2); cursor: default; }
+
         .seccion-lotes-grid {
             grid-column: span 2;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
+            background: rgba(13,15,26,.72);
+            border: 1px solid var(--border);
             border-radius: 12px;
-            padding: 20px;
-            margin: 10px 0 20px 0;
-            /* Añadimos margen inferior para separar */
-            display: block;
-            /* Asegura que se comporte como bloque */
-            height: auto;
-            /* Fundamental para que no se encime */
-            overflow: visible;
+            padding: 16px;
+            margin: 2px 0 4px;
         }
 
         .lote-grid-container {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-            gap: 15px;
-            /* Eliminamos cualquier posicionamiento absoluto que pueda haber aquí */
+            grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+            gap: 12px;
+            margin-top: 12px;
         }
 
-        /* Título de la sección */
-        .seccion-lotes-grid label {
-            display: block;
-            margin-bottom: 12px;
-            font-size: 0.75rem;
-            font-weight: 800;
-            color: #64748b;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-
-        /* Grid de tarjetas */
-
-
-        /* La Tarjeta de Lote (Eliminamos el fondo oscuro) */
         .btn-lote-card {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
+            background: #101327;
+            border: 1px solid var(--border);
             border-radius: 12px;
             padding: 15px;
             cursor: pointer;
             display: flex;
             flex-direction: column;
-            min-height: 100px;
-            /* Altura mínima, pero puede crecer */
+            min-height: 112px;
             position: relative;
-            box-sizing: border-box;
-            /* Importante para que el padding no sume al tamaño */
+            text-align: left;
+            color: var(--text);
+            transition: all .18s ease;
         }
-
-        .btn-lote-card:hover {
-            border-color: #6366f1;
-            transform: translateY(-2px);
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-        }
-
+        .btn-lote-card:hover { border-color: var(--blue); transform: translateY(-2px); }
         .btn-lote-card.seleccionado {
-            border: 2px solid #4f46e5;
-            background: #f5f3ff;
-            box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.2);
+            border-color: var(--green);
+            background: rgba(16,185,129,.08);
+            box-shadow: 0 0 0 3px rgba(16,185,129,.10);
         }
 
-        /* Elementos internos */
-        .lote-precio-big {
-            font-size: 1.5rem;
-            font-weight: 800;
-            color: #1e293b;
-            margin-bottom: 4px;
-        }
+        .lote-precio-big { font-family: 'JetBrains Mono', monospace; font-size: 1.15rem; font-weight: 700; color: #fff; margin-bottom: 8px; }
+        .lote-stock-info { font-size: .85rem; font-weight: 600; margin-bottom: 10px; }
+        .status-badge { display: inline-flex; padding: 3px 8px; border-radius: 999px; font-size: .73rem; font-weight: 800; }
+        .bg-verde { background: rgba(16,185,129,.13); color: var(--green); }
+        .bg-rojo { background: rgba(239,68,68,.13); color: var(--red); }
+        .lote-footer { font-size: .72rem; color: var(--muted-2); border-top: 1px solid var(--border); padding-top: 8px; margin-top: auto; }
+        .empty-lotes { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
 
-        .lote-stock-info {
-            font-size: 0.875rem;
-            font-weight: 600;
-            margin-bottom: 8px;
+        .table-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden;
         }
-
-        .status-badge {
-            display: inline-flex;
-            padding: 2px 8px;
-            border-radius: 9999px;
-            font-size: 0.75rem;
+        .table-header {
+            padding: 20px 24px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        .table-title { font-size: 15px; font-weight: 700; color: #d9dcec; }
+        .table-meta { font-size: 12px; color: var(--muted-2); }
+        .table-scroll { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        thead th {
+            background: #0d0f1a;
+            color: var(--muted-2);
+            font-size: 11px;
             font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .6px;
+            padding: 12px 20px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
         }
+        thead th:nth-child(3), thead th:nth-child(4) { text-align: right; }
+        tbody tr { border-bottom: 1px solid #161929; transition: background .15s; }
+        tbody tr:hover { background: #161929; }
+        tbody tr:last-child { border-bottom: none; }
+        tbody td { padding: 13px 20px; color: #c8cbde; }
+        .td-id { color: var(--muted-2); font-family: 'JetBrains Mono', monospace; }
+        .td-producto { color: #e2e4ef; font-weight: 600; }
+        .td-money { text-align: right; color: var(--blue); font-family: 'JetBrains Mono', monospace; }
+        .stock-ok, .stock-cero, .stock-negativo { text-align: right; font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+        .stock-ok { color: var(--green); }
+        .stock-cero { color: var(--yellow); }
+        .stock-negativo { color: var(--red); }
 
-        .bg-verde {
-            background: #dcfce7;
-            color: #15803d;
+        @media (max-width: 980px) {
+            .cards { grid-template-columns: repeat(2, 1fr); }
+            .layout-grid { grid-template-columns: 1fr; }
         }
-
-        .bg-rojo {
-            background: #fee2e2;
-            color: #b91c1c;
-        }
-
-        .lote-footer {
-            font-size: 0.7rem;
-            color: #94a3b8;
-            border-top: 1px solid #f1f5f9;
-            padding-top: 8px;
-            margin-top: auto;
+        @media (max-width: 620px) {
+            .main { padding: 18px 14px 34px; }
+            .page-head { align-items: flex-start; flex-direction: column; }
+            .cards { grid-template-columns: 1fr; }
+            .form-grid { grid-template-columns: 1fr; }
+            .span-2, .seccion-lotes-grid { grid-column: span 1; }
+            #logo { margin-left: 0; }
         }
     </style>
 </head>
-
 <body>
     <header id="keinerprue">
         <button onclick="window.location.href='ventas_diarias.html'">Ventas diarias</button>
@@ -124,125 +380,144 @@
         <button onclick="window.location.href='clientes.html'">Clientes</button>
         <button onclick="window.location.href='facturas_fianza.html'">Facturas para fianza</button>
         <button onclick="window.location.href='factura_cancelar.html'">Facturas para Cancelar</button>
-        <img src="imagenes/logo.jpg" alt="Descripción de la imagen" id="logo">
+        <img src="imagenes/logo.jpg" alt="Logo empresa" id="logo">
     </header>
-    <h1>📦 Entrada de Mercancía</h1>
 
-    <div class="card-entrada"
-        style="max-width: 1000px; margin: 20px auto; background: white; padding: 30px; border-radius: 15px; shadow: 0 4px 6px rgba(0,0,0,0.1);">
-        <h2 style="display: flex; align-items: center; gap: 10px; color: #1e293b;">
-            📦 Registro de Entrada
-        </h2>
-
-        <form id="form_entrada">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
-
-                <div class="form-item" style="display: flex; flex-direction: column; gap: 8px;">
-                    <label style="font-weight: 700; font-size: 0.8rem; color: #64748b; text-transform: uppercase;">N°
-                        Factura de Compra</label>
-                    <input type="number" name="id_compra" placeholder="Ej: 10254" required
-                        style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
-                </div>
-
-                <div class="form-item" style="display: flex; flex-direction: column; gap: 8px; position: relative;">
-                    <label
-                        style="font-weight: 700; font-size: 0.8rem; color: #64748b; text-transform: uppercase;">Buscar
-                        Producto</label>
-                    <input type="text" id="searchInput" placeholder="Escriba el nombre..." autocomplete="off"
-                        style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
-                    <input type="hidden" id="id_producto_entrada" name="id_producto">
-                    <ul id="results"
-                        style="position: absolute; top: 100%; width: 100%; background: white; z-index: 10; border-radius: 8px; list-style: none; padding: 0;">
-                    </ul>
-                </div>
-
-                <div id="seccion-lotes" class="seccion-lotes-grid" style="display:none; grid-column: span 2;">
-                    <label>PRECIOS Y LOTES DETECTADOS:</label>
-                    <div id="lista-lotes-botones" class="lote-grid-container">
-                    </div>
-                    <input type="hidden" id="id_lote_seleccionado" name="id_lote_seleccionado">
-                </div>
-
-                <div class="form-item" style="display: flex; flex-direction: column; gap: 8px;">
-                    <label
-                        style="font-weight: 700; font-size: 0.8rem; color: #64748b; text-transform: uppercase;">Cantidad
-                        que ingresa</label>
-                    <input type="number" step="0.01" name="cantidad_entrada" placeholder="0.00" required
-                        style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
-                </div>
-
-                <div class="form-item" style="display: flex; flex-direction: column; gap: 8px;">
-                    <label
-                        style="font-weight: 700; font-size: 0.8rem; color: #64748b; text-transform: uppercase;">Precio
-                        Unitario (Costo)</label>
-                    <input type="number" id="precio_compra_lote" name="precio_compra_lote" step="0.01"
-                        placeholder="$ 0.00" required
-                        style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
-                </div>
-
-                <div class="form-item" style="grid-column: span 2; display: flex; flex-direction: column; gap: 8px;">
-                    <label style="font-weight: 700; font-size: 0.8rem; color: #64748b; text-transform: uppercase;">Fecha
-                        de Ingreso</label>
-                    <input type="date" id="fecha_compra" name="fecha_compra" required
-                        style="padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px;">
-                </div>
-
-                <button type="submit"
-                    style="grid-column: span 2; background: #059669; color: white; padding: 16px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; text-transform: uppercase; margin-top: 10px;">
-                    Confirmar Entrada al Inventario
-                </button>
+    <main class="main">
+        <section class="page-head">
+            <div>
+                <h1 class="page-title">📦 Gestión de Inventario</h1>
+                <p class="page-sub">Registra entradas, crea nuevos productos y revisa el estado actual del stock.</p>
             </div>
-        </form>
-    </div>
-    <div class="card-entrada"
-        style="max-width: 600px; margin: 40px auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-        <h2 style="color: #1e293b; margin-bottom: 20px;">🆕 Registrar Nuevo Item</h2>
+            <div class="page-badge">● Inventario actualizado desde API</div>
+        </section>
 
-        <form id="form_producto">
-            <div style="display: grid; grid-template-columns: 1fr; gap: 15px;">
+        <section class="cards" aria-label="Indicadores de inventario">
+            <article class="card productos">
+                <div class="card-icon">🏷️</div>
+                <div class="card-label">Productos registrados</div>
+                <div class="card-value" id="kpiProductos">—</div>
+            </article>
+            <article class="card stock">
+                <div class="card-icon">📦</div>
+                <div class="card-label">Stock total</div>
+                <div class="card-value" id="kpiStock">—</div>
+            </article>
+            <article class="card alertas">
+                <div class="card-icon">⚠️</div>
+                <div class="card-label">Productos en negativo</div>
+                <div class="card-value" id="kpiAlertas">—</div>
+            </article>
+            <article class="card valor">
+                <div class="card-icon">💵</div>
+                <div class="card-label">Valor estimado</div>
+                <div class="card-value" id="kpiValor">—</div>
+            </article>
+        </section>
 
-                <div class="form-item" style="display: flex; flex-direction: column; gap: 5px;">
-                    <label style="font-weight: 700; font-size: 0.8rem; color: #64748b;">NOMBRE DEL PRODUCTO</label>
-                    <input type="text" name="nombre_producto" placeholder="Ej: MDF 2,5mm" required
-                        style="padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <section class="layout-grid">
+            <article class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">📥 Registro de entrada</div>
+                    <div class="panel-subtitle">Busca el producto, selecciona lote si aplica y confirma el ingreso al inventario.</div>
                 </div>
+                <div class="panel-body">
+                    <form id="form_entrada">
+                        <div class="form-grid">
+                            <div class="form-item">
+                                <label>N° Factura de Compra</label>
+                                <input type="number" name="id_compra" placeholder="Ej: 10254" required>
+                            </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                    <div class="form-item" style="display: flex; flex-direction: column; gap: 5px;">
-                        <label style="font-weight: 700; font-size: 0.8rem; color: #64748b;">STOCK INICIAL</label>
-                        <input type="number" step="0.01" name="stock_inicial" value="0"
-                            style="padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;">
-                    </div>
+                            <div class="form-item">
+                                <label>Buscar Producto</label>
+                                <input type="text" id="searchInput" placeholder="Escriba el nombre..." autocomplete="off">
+                                <input type="hidden" id="id_producto_entrada" name="id_producto">
+                                <ul id="results"></ul>
+                            </div>
 
-                    <div class="form-item" style="display: flex; flex-direction: column; gap: 5px;">
-                        <label style="font-weight: 700; font-size: 0.8rem; color: #64748b;">PRECIO COMPRA</label>
-                        <input type="number" step="0.01" name="precio_compra_inicial" placeholder="0.00"
-                            style="padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;">
-                    </div>
+                            <div id="seccion-lotes" class="seccion-lotes-grid" style="display:none;">
+                                <label>Precios y lotes detectados</label>
+                                <div id="lista-lotes-botones" class="lote-grid-container"></div>
+                                <input type="hidden" id="id_lote_seleccionado" name="id_lote_seleccionado">
+                            </div>
+
+                            <div class="form-item">
+                                <label>Cantidad que ingresa</label>
+                                <input type="number" step="0.01" name="cantidad_entrada" placeholder="0.00" required>
+                            </div>
+
+                            <div class="form-item">
+                                <label>Precio Unitario / Costo</label>
+                                <input type="number" id="precio_compra_lote" name="precio_compra_lote" step="0.01" placeholder="$ 0.00" required>
+                            </div>
+
+                            <div class="form-item span-2">
+                                <label>Fecha de ingreso</label>
+                                <input type="date" id="fecha_compra" name="fecha_compra" required>
+                            </div>
+
+                            <button class="btn btn-primary span-2" type="submit">Confirmar entrada al inventario</button>
+                        </div>
+                    </form>
                 </div>
+            </article>
 
-                <button type="submit"
-                    style="background: #4f46e5; color: white; padding: 15px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; margin-top: 10px;">
-                    GUARDAR PRODUCTO
-                </button>
+            <article class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">🆕 Nuevo producto</div>
+                    <div class="panel-subtitle">Crea un ítem base y opcionalmente inicialízalo con stock y costo.</div>
+                </div>
+                <div class="panel-body">
+                    <form id="form_producto">
+                        <div class="form-grid" style="grid-template-columns:1fr;">
+                            <div class="form-item">
+                                <label>Nombre del producto</label>
+                                <input type="text" name="nombre_producto" placeholder="Ej: MDF 2,5mm" required>
+                            </div>
+
+                            <div class="form-grid">
+                                <div class="form-item">
+                                    <label>Stock inicial</label>
+                                    <input type="number" step="0.01" name="stock_inicial" value="0">
+                                </div>
+                                <div class="form-item">
+                                    <label>Precio compra</label>
+                                    <input type="number" step="0.01" name="precio_compra_inicial" placeholder="0.00">
+                                </div>
+                            </div>
+
+                            <button class="btn btn-secondary" type="submit">Guardar producto</button>
+                        </div>
+                    </form>
+                </div>
+            </article>
+        </section>
+
+        <section class="table-card">
+            <div class="table-header">
+                <div>
+                    <div class="table-title">📋 Estado actual del inventario</div>
+                    <div class="table-meta">Resumen consolidado por producto</div>
+                </div>
             </div>
-        </form>
-    </div>
+            <div class="table-scroll">
+                <table id="tabla_inventario">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Producto</th>
+                            <th>Último costo</th>
+                            <th>Stock total</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
 
-    <h1>Estado Actual (Resumen)</h1>
-    <table id="tabla_inventario">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Producto</th>
-                <th>Último Costo</th>
-                <th>Stock Total</th>
-            </tr>
-        </thead>
-        <tbody></tbody>
-    </table>
-
-    <script src="config.js"></script>
+<script src="config.js"></script>
 
 <script>
     document.addEventListener("DOMContentLoaded", () => {
@@ -453,7 +728,7 @@
 
                 if (!Array.isArray(data) || data.length === 0) {
                     resultsContainer.innerHTML = `
-                        <li style="padding:10px; color:#64748b;">
+                        <li class="result-empty">
                             No se encontraron productos
                         </li>
                     `;
@@ -461,8 +736,7 @@
                 }
 
                 resultsContainer.innerHTML = data.map(item => `
-                    <li data-id="${item.id_producto}" data-precio="${item.precio_compra || 0}"
-                        style="padding:10px; cursor:pointer; display:flex; justify-content:space-between; border-bottom:1px solid #f1f5f9;">
+                    <li class="result-item" data-id="${item.id_producto}" data-precio="${item.precio_compra || 0}">
                         <span>${item.nombre}</span>
                         <small>$${Number(item.precio_compra || 0).toLocaleString("es-CO")}</small>
                     </li>
@@ -517,7 +791,7 @@
 
                 if (!Array.isArray(lotes) || lotes.length === 0) {
                     contenedorBotones.innerHTML = `
-                        <p style="grid-column: span 2; color:#64748b;">
+                        <p class="empty-lotes">
                             Este producto todavía no tiene lotes. Se creará uno nuevo con el precio ingresado.
                         </p>
                     `;
@@ -617,24 +891,33 @@
                     return;
                 }
 
+                const totalProductos = data.length;
+                const stockTotal = data.reduce((s, item) => s + (Number(item.stock_total) || 0), 0);
+                const productosNegativos = data.filter(item => Number(item.stock_total) < 0).length;
+                const valorEstimado = data.reduce((s, item) => {
+                    return s + ((Number(item.precio_compra) || 0) * (Number(item.stock_total) || 0));
+                }, 0);
+
+                const setText = (id, value) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = value;
+                };
+
+                setText("kpiProductos", totalProductos.toLocaleString("es-CO"));
+                setText("kpiStock", stockTotal.toLocaleString("es-CO") + " un.");
+                setText("kpiAlertas", productosNegativos.toLocaleString("es-CO"));
+                setText("kpiValor", "$" + Math.max(valorEstimado, 0).toLocaleString("es-CO"));
+
                 data.forEach(item => {
                     const fila = document.createElement("tr");
-
-                    let colorStock = "green";
-
-                    if (Number(item.stock_total) < 0) {
-                        colorStock = "red";
-                    } else if (Number(item.stock_total) === 0) {
-                        colorStock = "orange";
-                    }
+                    const stock = Number(item.stock_total) || 0;
+                    const stockClass = stock < 0 ? "stock-negativo" : stock === 0 ? "stock-cero" : "stock-ok";
 
                     fila.innerHTML = `
-                        <td>${item.id_producto}</td>
-                        <td>${item.nombre}</td>
-                        <td>$${Number(item.precio_compra || 0).toLocaleString("es-CO")}</td>
-                        <td style="font-weight:bold; color:${colorStock}">
-                            ${item.stock_total} un.
-                        </td>
+                        <td class="td-id">#${item.id_producto}</td>
+                        <td class="td-producto">${item.nombre}</td>
+                        <td class="td-money">$${Number(item.precio_compra || 0).toLocaleString("es-CO")}</td>
+                        <td class="${stockClass}">${item.stock_total} un.</td>
                     `;
 
                     tbody.appendChild(fila);
@@ -647,6 +930,6 @@
         }
     });
 </script>
-</body>
 
+</body>
 </html>

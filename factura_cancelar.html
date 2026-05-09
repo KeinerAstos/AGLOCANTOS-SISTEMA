@@ -1,414 +1,1095 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="es">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Crear factura</title>
+    <title>Factura a Cancelar - AGLO CANTOS</title>
     <link rel="stylesheet" href="diseño.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+
     <style>
-        /* Contenedor del input de búsqueda */
-        td:first-child {
-            position: relative;
-            /* Permite que la lista se posicione respecto a esta celda */
+        :root {
+            --bg-main: #0d0f1a;
+            --bg-panel: #12152a;
+            --bg-panel-2: #161a33;
+            --bg-soft: #1a1f3d;
+            --border: #242a4d;
+            --border-strong: #30375f;
+            --text: #e6e8f5;
+            --text-soft: #9aa1c2;
+            --muted: #687092;
+            --blue: #4f8cff;
+            --green: #10b981;
+            --red: #ef4444;
+            --orange: #f97316;
+            --purple: #a855f7;
+            --yellow: #fbbf24;
+            --shadow: 0 20px 45px rgba(0, 0, 0, .25);
+            --radius: 16px;
         }
 
-        /* Estilo de la lista de resultados (Capa flotante) */
-        .results {
-            position: absolute;
-            top: 100%;
-            /* Aparece justo debajo del input */
-            left: 16px;
-            /* Alineado con el padding de la celda */
-            right: 16px;
-            z-index: 1000;
-            /* Por encima de cualquier otro elemento */
-            background: white;
-            border: 1px solid var(--border-color);
-            border-radius: 0 0 8px 8px;
-            box-shadow: var(--shadow-lg);
-            list-style: none;
-            padding: 0;
+        * {
+            box-sizing: border-box;
             margin: 0;
-            max-height: 200px;
-            overflow-y: auto;
-            /* Scroll si hay muchos resultados */
+            padding: 0;
         }
 
-        .results li {
-            padding: 10px 15px;
+        body {
+            font-family: 'DM Sans', Arial, sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(79, 140, 255, .14), transparent 30%),
+                radial-gradient(circle at top right, rgba(168, 85, 247, .12), transparent 28%),
+                var(--bg-main);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        #keinerprue {
+            background: rgba(18, 21, 42, .96);
+            border-bottom: 1px solid var(--border);
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+        }
+
+        #keinerprue button {
+            background: transparent;
+            border: none;
+            color: var(--text-soft);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13px;
+            padding: 15px 12px;
             cursor: pointer;
-            border-bottom: 1px solid #f1f5f9;
-            font-size: 0.85rem;
-            transition: background 0.2s;
+            border-bottom: 2px solid transparent;
+            transition: .2s ease;
         }
 
-        .results li:hover {
-            background-color: #f8fafc;
-            color: var(--accent);
+        #keinerprue button:hover,
+        #keinerprue button.active {
+            color: #fff;
+            border-bottom-color: var(--red);
         }
 
-        .results li:last-child {
-            border-bottom: none;
+        #logo {
+            margin-left: auto;
+            height: 36px;
+            border-radius: 8px;
+            object-fit: cover;
         }
 
-        /* Input dentro de tabla - VISIBILIDAD MEJORADA */
-        td input,
-        td select {
-            border: 1.5px solid #94a3b8 !important;
-            /* Un gris azulado más oscuro (Slate 400) */
-            background-color: #ffffff !important;
-            /* Fondo blanco sólido */
-            padding: 8px;
-            border-radius: 6px;
+        .main {
+            width: min(100% - 48px, 1600px);
+            margin: 0 auto;
+            padding: 30px 0 48px;
+        }
+
+        .page-header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 18px;
+            margin-bottom: 22px;
+        }
+
+        .eyebrow {
+            color: var(--red);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: .12em;
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
+
+        .page-title {
+            font-size: clamp(24px, 3vw, 34px);
+            font-weight: 800;
+            letter-spacing: -.03em;
+            color: #fff;
+        }
+
+        .page-subtitle {
+            color: var(--text-soft);
+            margin-top: 8px;
+            font-size: 14px;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(239, 68, 68, .12);
+            color: #fecaca;
+            border: 1px solid rgba(239, 68, 68, .25);
+            padding: 10px 14px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .panel {
+            background: rgba(18, 21, 42, .96);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow: visible;
+        }
+
+        .panel + .panel {
+            margin-top: 22px;
+        }
+
+        .panel-header {
+            padding: 24px 26px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+        }
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: 800;
+            color: #fff;
+            letter-spacing: -.01em;
+        }
+
+        .panel-subtitle {
+            margin-top: 6px;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .form-grid {
+            padding: 24px 26px 28px;
+            display: grid;
+            grid-template-columns: 1fr 1fr 2fr 1fr;
+            gap: 18px;
+            align-items: start;
+        }
+
+        .field {
+            position: relative;
+            min-width: 0;
+        }
+
+        label {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: .12em;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+
+        input,
+        select {
             width: 100%;
-            color: var(--primary);
-            transition: all 0.2s ease;
+            min-width: 0;
+            background: #0c1020;
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            border-radius: 11px;
+            padding: 13px 14px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 15px;
+            outline: none;
+            transition: .18s ease;
+        }
+
+        input:hover,
+        select:hover {
+            border-color: #43507e;
+            background: #0f1428;
+        }
+
+        input:focus,
+        select:focus {
+            border-color: var(--blue);
+            box-shadow: 0 0 0 4px rgba(79, 140, 255, .16);
+            background: #0e1326;
+        }
+
+        input[readonly] {
+            background: #11172b;
+            color: var(--text-soft);
+            cursor: not-allowed;
+        }
+
+        input::placeholder {
+            color: #6e7597;
+        }
+
+        .client-selected {
+            display: none;
+            margin-top: 10px;
+            background: rgba(79, 140, 255, .1);
+            border: 1px solid rgba(79, 140, 255, .25);
+            color: #bfdbfe;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .client-selected.show {
             display: block;
         }
 
-        /* Efecto al pasar el mouse */
-        td input:hover,
-        td select:hover {
-            border-color: #64748b !important;
-            /* Gris más oscuro al pasar el mouse */
-            background-color: #f8fafc !important;
+        .products-panel {
+            overflow: visible;
         }
 
-        /* Efecto cuando das clic para escribir */
-        td input:focus,
-        td select:focus {
-            outline: none;
-            border-color: var(--accent) !important;
-            /* Borde azul Aglo Cantos */
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-            /* Resplandor sutil */
-            background-color: #ffffff !important;
+        .products-toolbar {
+            padding: 22px 26px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
         }
 
-        /* Estilo para los inputs de "Solo Lectura" (ID y Totales) */
-        td input[readonly] {
-            background-color: #f1f5f9 !important;
-            /* Gris claro de fondo */
-            border-color: #cbd5e1 !important;
-            /* Borde más suave */
-            color: #64748b;
-            /* Texto gris */
-            cursor: not-allowed;
+        .toolbar-copy h2 {
+            font-size: 18px;
+            color: #fff;
+            margin-bottom: 6px;
+        }
+
+        .toolbar-copy p {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .table-wrap {
+            padding: 0 26px 26px;
+            overflow: visible;
+        }
+
+        .product-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            table-layout: fixed;
+            background: #0b0f1d;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: visible;
+        }
+
+        .product-table thead th {
+            background: #0b0f1d;
+            color: var(--muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: .12em;
+            font-weight: 800;
+            text-align: left;
+            padding: 16px 14px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .product-table tbody td {
+            padding: 12px 14px;
+            border-bottom: 1px solid rgba(36, 42, 77, .65);
+            vertical-align: top;
+            position: relative;
+        }
+
+        .product-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .product-table .col-producto { width: 27%; }
+        .product-table .col-id { width: 8%; }
+        .product-table .col-lote { width: 24%; }
+        .product-table .col-cant { width: 10%; }
+        .product-table .col-precio { width: 12%; }
+        .product-table .col-total { width: 12%; }
+        .product-table .col-accion { width: 7%; text-align: center; }
+
+        .product-table input,
+        .product-table select {
+            padding: 12px 12px;
+            border-radius: 9px;
+            font-size: 14px;
+        }
+
+        .product-total {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--green) !important;
+            font-weight: 800;
+            text-align: right;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 12px;
+            padding: 13px 18px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: .18s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--red), #f97316);
+            color: #fff;
+            box-shadow: 0 14px 30px rgba(239, 68, 68, .2);
+        }
+
+        .btn-secondary {
+            background: var(--bg-soft);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+        }
+
+        .btn-blue {
+            background: linear-gradient(135deg, var(--blue), #6d5dfc);
+            color: #fff;
+        }
+
+        .btn-danger {
+            background: rgba(239, 68, 68, .12);
+            border: 1px solid rgba(239, 68, 68, .3);
+            color: #fca5a5;
+            width: 42px;
+            height: 42px;
+            padding: 0;
+            border-radius: 12px;
+        }
+
+        .btn-danger:hover {
+            background: rgba(239, 68, 68, .2);
+        }
+
+        .results {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            right: 0;
+            z-index: 9999;
+            background: #12172c;
+            border: 1px solid #38436d;
+            border-radius: 12px;
+            box-shadow: 0 24px 45px rgba(0, 0, 0, .45);
+            list-style: none;
+            padding: 6px;
+            margin: 0;
+            max-height: 260px;
+            overflow-y: auto;
+        }
+
+        .product-table .results {
+            min-width: 360px;
+        }
+
+        .results:empty {
+            display: none;
+        }
+
+        .results li {
+            padding: 11px 12px;
+            cursor: pointer;
+            border-radius: 9px;
+            color: var(--text);
+            border-bottom: 1px solid rgba(255, 255, 255, .04);
+            transition: .15s ease;
+        }
+
+        .results li:hover {
+            background: rgba(79, 140, 255, .14);
+        }
+
+        .result-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-weight: 800;
+            margin-bottom: 4px;
+        }
+
+        .result-meta {
+            color: var(--text-soft);
+            font-size: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .stock-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .stock-ok {
+            background: rgba(16, 185, 129, .12);
+            color: #6ee7b7;
+        }
+
+        .stock-low {
+            background: rgba(251, 191, 36, .12);
+            color: #fde68a;
+        }
+
+        .stock-bad {
+            background: rgba(239, 68, 68, .12);
+            color: #fca5a5;
+        }
+
+        .lote-info {
+            display: none;
+            margin-top: 8px;
+            background: rgba(255, 255, 255, .04);
+            border: 1px solid rgba(255, 255, 255, .08);
+            border-radius: 9px;
+            padding: 8px 10px;
+            color: var(--text-soft);
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .lote-info.show {
+            display: block;
+        }
+
+        .empty-row {
+            padding: 34px 16px !important;
+            text-align: center;
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        .summary-grid {
+            padding: 24px 26px 26px;
+            display: grid;
+            grid-template-columns: 1.5fr repeat(4, 1fr);
+            gap: 14px;
+        }
+
+        .summary-card {
+            background: #0b0f1d;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px;
+        }
+
+        .summary-card.total {
+            background: linear-gradient(135deg, rgba(239, 68, 68, .14), rgba(249, 115, 22, .08));
+            border-color: rgba(239, 68, 68, .28);
+        }
+
+        .summary-label {
+            color: var(--muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: .12em;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+
+        .summary-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 22px;
+            font-weight: 800;
+            color: #fff;
+        }
+
+        .summary-card.total .summary-value {
+            color: #fecaca;
+            font-size: 28px;
+        }
+
+        .actions {
+            padding: 0 26px 28px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .notice {
+            display: none;
+            margin: 0 26px 22px;
+            padding: 13px 14px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .notice.show {
+            display: block;
+        }
+
+        .notice.ok {
+            background: rgba(16, 185, 129, .12);
+            border: 1px solid rgba(16, 185, 129, .25);
+            color: #6ee7b7;
+        }
+
+        .notice.error {
+            background: rgba(239, 68, 68, .12);
+            border: 1px solid rgba(239, 68, 68, .25);
+            color: #fca5a5;
+        }
+
+        .notice.info {
+            background: rgba(79, 140, 255, .12);
+            border: 1px solid rgba(79, 140, 255, .25);
+            color: #bfdbfe;
+        }
+
+        @media (max-width: 1100px) {
+            .form-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .summary-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .summary-card.total {
+                grid-column: span 2;
+            }
+
+            .product-table {
+                min-width: 1050px;
+            }
+
+            .table-wrap {
+                overflow-x: auto;
+                padding-bottom: 18px;
+            }
+        }
+
+        @media (max-width: 680px) {
+            .main {
+                width: min(100% - 24px, 1600px);
+                padding-top: 20px;
+            }
+
+            .page-header,
+            .panel-header,
+            .products-toolbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .form-grid,
+            .summary-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .summary-card.total {
+                grid-column: auto;
+            }
+
+            .actions {
+                justify-content: stretch;
+            }
+
+            .actions .btn,
+            .products-toolbar .btn {
+                width: 100%;
+            }
         }
     </style>
 </head>
 
 <body>
 
-    <header id="keinerprue">
-        <button onclick="window.location.href='ventas_diarias.html'">Ventas diarias</button>
-        <button onclick="window.location.href='promedio_mensual.html'">Promedio mensual</button>
-        <button onclick="window.location.href='inventario.html'">Inventario</button>
-        <button onclick="window.location.href='stock.html'">Stock</button>
-        <button onclick="window.location.href='clientes.html'">Clientes</button>
-        <button onclick="window.location.href='facturas_fianza.html'">Facturas para fianza</button>
-        <button onclick="window.location.href='factura_cancelar.html'">Facturas para Cancelar</button>
-        <img src="imagenes/logo.jpg" alt="Descripción de la imagen" id="logo">
-    </header>
-    <h1>Factura a Cancelar</h1>
+<header id="keinerprue">
+    <button onclick="window.location.href='ventas_diarias.html'">Ventas diarias</button>
+    <button onclick="window.location.href='promedio_mensual.html'">Promedio mensual</button>
+    <button onclick="window.location.href='inventario.html'">Inventario</button>
+    <button onclick="window.location.href='stock.html'">Stock</button>
+    <button onclick="window.location.href='clientes.html'">Clientes</button>
+    <button onclick="window.location.href='facturas_fianza.html'">Facturas para fianza</button>
+    <button class="active" onclick="window.location.href='factura_cancelar.html'">Facturas para Cancelar</button>
+    <img src="imagenes/logo.jpg" alt="Logo AGLO CANTOS" id="logo">
+</header>
 
-    <div class="contenedor">
-        <form id="form_insertar" class="form-principal">
-            <div id="body-mini">
+<main class="main">
+    <section class="page-header">
+        <div>
+            <div class="eyebrow">Movimiento de devolución / cancelación</div>
+            <h1 class="page-title">Factura a Cancelar</h1>
+            <p class="page-subtitle">Registra productos devueltos o cancelados, asocia cliente, lote y valor del comprobante.</p>
+        </div>
+        <div class="status-pill">
+            <span>●</span>
+            <span>Impacta inventario y factura cancelada</span>
+        </div>
+    </section>
+
+    <form id="form_insertar">
+        <section class="panel">
+            <div class="panel-header">
                 <div>
-                    <label for="id_factura">Número de Factura:</label>
-                    <input type="number" name="id_factura" id="id_factura" required>
+                    <h2 class="panel-title">Datos de la cancelación</h2>
+                    <p class="panel-subtitle">Completa la información principal antes de agregar productos.</p>
+                </div>
+            </div>
+
+            <div class="form-grid">
+                <div class="field">
+                    <label for="id_factura">Número de factura</label>
+                    <input type="number" name="id_factura" id="id_factura" placeholder="Ej: 10025" required>
                 </div>
 
-                <div>
-                    <label for="fecha_cancelacion">Fecha de Cancelación:</label>
+                <div class="field">
+                    <label for="fecha_cancelacion">Fecha de cancelación</label>
                     <input type="date" name="fecha_cancelacion" id="fecha_cancelacion" required>
                 </div>
 
-                <div style="position: relative;">
-                    <label for="searchCliente">Buscar Cliente:</label>
-                    <input type="text" id="searchCliente" placeholder="Nombre del cliente..." autocomplete="off"
-                        data-target="id_cliente">
+                <div class="field">
+                    <label for="searchCliente">Buscar cliente</label>
+                    <input type="text" id="searchCliente" placeholder="Escribe el nombre del cliente..." autocomplete="off" data-target="id_cliente">
                     <ul id="resultsCliente" class="results"></ul>
+                    <div id="clienteSeleccionado" class="client-selected"></div>
                 </div>
-                <div>
-                    <label for="id_cliente">ID Cliente:</label>
+
+                <div class="field">
+                    <label for="id_cliente">ID cliente</label>
                     <input type="number" name="id_cliente" id="id_cliente" readonly required>
                 </div>
             </div>
+        </section>
 
-            <table class="tabla-productos">
-                <thead>
-                    <tr>
-                        <th>Producto</th>
-                        <th>ID Prod.</th>
-                        <th>Lote</th>
-                        <th>Cant.</th>
-                        <th>Precio Venta</th>
-                        <th>Total</th>
-                        <th>Acción</th>
-                    </tr>
-                </thead>
-                <tbody id="tabla-productos">
-                </tbody>
-            </table>
-
-            <table class="tabla-total">
-                <thead>
-                    <tr>
-                        <th>TOTAL GENERAL</th>
-                        <th>
-                            <input type="text" id="total_general" readonly value="0">
-                        </th>
-                    </tr>
-                </thead>
-            </table>
-
-            <div class="acciones-finales">
-                <button type="button" id="btnAgregar">+ Añadir Item</button>
-                <button type="button" id="btnGuardar">Registrar Cancelación</button>
-                <button type="button" id="btn_imprimir">Imprimir Comprobante</button>
+        <section class="panel products-panel">
+            <div class="products-toolbar">
+                <div class="toolbar-copy">
+                    <h2>Productos a cancelar</h2>
+                    <p>Busca el producto, selecciona lote, cantidad y valor aplicado.</p>
+                </div>
+                <button type="button" class="btn btn-secondary" id="btnAgregar">+ Añadir producto</button>
             </div>
-        </form>
-    </div>
 
-    <!-- AGREGA ESTO ANTES DE TU SCRIPT -->
-    <script src="config.js"></script>
+            <div id="notice" class="notice"></div>
 
-    <script>
-        let facturaId = null;
-        let index = 0;
+            <div class="table-wrap">
+                <table class="product-table">
+                    <thead>
+                        <tr>
+                            <th class="col-producto">Producto</th>
+                            <th class="col-id">ID</th>
+                            <th class="col-lote">Lote</th>
+                            <th class="col-cant">Cantidad</th>
+                            <th class="col-precio">Precio venta</th>
+                            <th class="col-total">Total</th>
+                            <th class="col-accion">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-productos">
+                        <tr id="emptyProductsRow">
+                            <td colspan="7" class="empty-row">
+                                No hay productos agregados. Usa el botón “Añadir producto”.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-        console.log("API_URL actual:", API_URL);
+            <div class="summary-grid">
+                <div class="summary-card total">
+                    <div class="summary-label">Total general</div>
+                    <div class="summary-value" id="totalGeneralVisual">$0</div>
+                    <input type="hidden" id="total_general" readonly value="0">
+                </div>
 
-        async function leerJsonSeguro(res, nombre = "petición") {
-            const texto = await res.text();
+                <div class="summary-card">
+                    <div class="summary-label">Items</div>
+                    <div class="summary-value" id="itemsTotal">0</div>
+                </div>
 
-            console.log(`RESPUESTA ${nombre}:`, texto);
+                <div class="summary-card">
+                    <div class="summary-label">Unidades</div>
+                    <div class="summary-value" id="unidadesTotal">0</div>
+                </div>
 
-            try {
-                return JSON.parse(texto);
-            } catch (error) {
-                console.error(`${nombre} no devolvió JSON:`, texto);
-                return null;
+                <div class="summary-card">
+                    <div class="summary-label">Promedio item</div>
+                    <div class="summary-value" id="promedioItem">$0</div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-label">Factura</div>
+                    <div class="summary-value" id="facturaVisual">—</div>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button type="button" class="btn btn-secondary" id="btnLimpiar">Limpiar</button>
+                <button type="button" class="btn btn-blue" id="btn_imprimir">Imprimir comprobante</button>
+                <button type="button" class="btn btn-primary" id="btnGuardar">Registrar cancelación</button>
+            </div>
+        </section>
+    </form>
+</main>
+
+<script src="config.js"></script>
+
+<script>
+    let facturaId = null;
+    let index = 0;
+
+    console.log("API_URL actual:", API_URL);
+
+    const formatMoney = (n) => {
+        return Number(n || 0).toLocaleString("es-CO", {
+            style: "currency",
+            currency: "COP",
+            maximumFractionDigits: 0
+        });
+    };
+
+    const formatNumber = (n) => {
+        return Number(n || 0).toLocaleString("es-CO", {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2
+        });
+    };
+
+    function showNotice(message, type = "info") {
+        const notice = document.getElementById("notice");
+        notice.textContent = message;
+        notice.className = `notice show ${type}`;
+
+        clearTimeout(showNotice._timer);
+        showNotice._timer = setTimeout(() => {
+            notice.className = "notice";
+            notice.textContent = "";
+        }, 4500);
+    }
+
+    async function leerJsonSeguro(res, nombre = "petición") {
+        const texto = await res.text();
+
+        console.log(`RESPUESTA ${nombre}:`, texto);
+
+        try {
+            return JSON.parse(texto);
+        } catch (error) {
+            console.error(`${nombre} no devolvió JSON:`, texto);
+            return null;
+        }
+    }
+
+    function normalizarArray(data, nombre) {
+        if (Array.isArray(data)) return data;
+        console.error(`Respuesta inesperada en ${nombre}:`, data);
+        return [];
+    }
+
+    function stockClass(stock) {
+        const s = Number(stock || 0);
+        if (s <= 0) return "stock-bad";
+        if (s <= 5) return "stock-low";
+        return "stock-ok";
+    }
+
+    function stockText(stock) {
+        const s = Number(stock || 0);
+        if (s <= 0) return "Sin stock";
+        if (s <= 5) return "Stock bajo";
+        return "Disponible";
+    }
+
+    function updateEmptyRow() {
+        const tbody = document.getElementById("tabla-productos");
+        const empty = document.getElementById("emptyProductsRow");
+        const hasProducts = tbody.querySelectorAll("tr.producto").length > 0;
+
+        if (empty) {
+            empty.style.display = hasProducts ? "none" : "";
+        }
+    }
+
+    function actualizarResumen() {
+        let total = 0;
+        let items = 0;
+        let unidades = 0;
+
+        document.querySelectorAll("#tabla-productos tr.producto").forEach(row => {
+            const idx = row.dataset.idx;
+            const totalInput = document.getElementById(`total_${idx}`);
+            const cantidadInput = document.getElementById(`cantidad_${idx}`);
+
+            const valor = Number(totalInput?.dataset.valor || 0);
+            const cantidad = Number(cantidadInput?.value || 0);
+
+            total += valor;
+            unidades += cantidad;
+
+            if (valor > 0 || cantidad > 0) {
+                items++;
             }
-        }
+        });
 
-        function normalizarArray(data, nombre) {
-            if (Array.isArray(data)) return data;
+        document.getElementById("total_general").value = total;
+        document.getElementById("totalGeneralVisual").textContent = formatMoney(total);
+        document.getElementById("itemsTotal").textContent = items;
+        document.getElementById("unidadesTotal").textContent = formatNumber(unidades);
+        document.getElementById("promedioItem").textContent = formatMoney(items > 0 ? total / items : 0);
 
-            console.error(`Respuesta inesperada en ${nombre}:`, data);
-            return [];
-        }
+        const factura = document.getElementById("id_factura").value;
+        document.getElementById("facturaVisual").textContent = factura ? `#${factura}` : "—";
+    }
 
-        function money(n) {
-            return Number(n || 0).toLocaleString("es-CO");
-        }
+    document.getElementById("id_factura").addEventListener("input", actualizarResumen);
 
-        /* ----------- Guardar Factura ----------- */
-        document.getElementById("btnGuardar").addEventListener("click", async () => {
-            const productos = [];
+    /* ----------- Guardar Factura ----------- */
+    document.getElementById("btnGuardar").addEventListener("click", async () => {
+        const productos = [];
 
-            document.querySelectorAll("#tabla-productos tr").forEach(row => {
-                const idx = row.querySelector('input[id^="id_producto_"]')?.id.split("_").pop();
+        document.querySelectorAll("#tabla-productos tr.producto").forEach(row => {
+            const idx = row.dataset.idx;
 
-                if (!idx) return;
+            if (!idx) return;
 
-                const item = {
-                    id_producto: Number(document.getElementById(`id_producto_${idx}`).value),
-                    id_lote: Number(document.getElementById(`lote_${idx}`).value),
-                    cantidad: Number(document.getElementById(`cantidad_${idx}`).value),
-                    precio_venta: Number(document.getElementById(`precio_venta_${idx}`).value)
-                };
-
-                if (!item.id_producto && !item.id_lote && !item.cantidad && !item.precio_venta) {
-                    return;
-                }
-
-                productos.push(item);
-            });
-
-            const data = {
-                id_factura: Number(document.getElementById("id_factura").value),
-                fecha_cancelacion: document.getElementById("fecha_cancelacion").value,
-                id_cliente: Number(document.getElementById("id_cliente").value),
-                productos: productos
+            const item = {
+                id_producto: Number(document.getElementById(`id_producto_${idx}`).value),
+                id_lote: Number(document.getElementById(`lote_${idx}`).value),
+                cantidad: Number(document.getElementById(`cantidad_${idx}`).value),
+                precio_venta: Number(document.getElementById(`precio_venta_${idx}`).value)
             };
 
-            if (!data.id_factura) {
-                alert("Ingrese el número de factura");
+            if (!item.id_producto && !item.id_lote && !item.cantidad && !item.precio_venta) {
                 return;
             }
 
-            if (!data.fecha_cancelacion) {
-                alert("Ingrese la fecha de cancelación");
-                return;
-            }
-
-            if (!data.id_cliente) {
-                alert("Seleccione un cliente");
-                return;
-            }
-
-            if (!Array.isArray(data.productos) || data.productos.length === 0) {
-                alert("Debe agregar al menos un producto");
-                return;
-            }
-
-            for (let i = 0; i < data.productos.length; i++) {
-                const p = data.productos[i];
-
-                if (!p.id_producto) {
-                    alert(`Seleccione el producto en la fila ${i + 1}`);
-                    return;
-                }
-
-                if (!p.id_lote) {
-                    alert(`Seleccione el lote en la fila ${i + 1}`);
-                    return;
-                }
-
-                if (!p.cantidad || p.cantidad <= 0) {
-                    alert(`Ingrese una cantidad válida en la fila ${i + 1}`);
-                    return;
-                }
-
-                if (!p.precio_venta || p.precio_venta <= 0) {
-                    alert(`Ingrese un precio válido en la fila ${i + 1}`);
-                    return;
-                }
-            }
-
-            console.log("ENVIANDO FACTURA CANCELAR:", data);
-
-            try {
-                const res = await fetch(`${API_URL}/facturas_cancelar`, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify(data)
-                });
-
-                const result = await leerJsonSeguro(res, "GUARDAR FACTURA CANCELAR");
-
-                if (!result) {
-                    alert("El servidor devolvió una respuesta no válida al guardar.");
-                    return;
-                }
-
-                if (!res.ok) {
-                    alert(result.message || result.error || "Error HTTP al guardar factura");
-                    return;
-                }
-
-                if (result.ok || result.success) {
-                    facturaId = result.id_factura || data.id_factura;
-                    alert(result.message || "Factura cancelada guardada correctamente");
-                } else {
-                    alert("Error: " + (result.message || result.error || result.detail || "No se pudo guardar"));
-                }
-
-            } catch (error) {
-                console.error("Error enviando factura cancelada:", error);
-                alert("Error de conexión con el servidor");
-            }
+            productos.push(item);
         });
 
+        const data = {
+            id_factura: Number(document.getElementById("id_factura").value),
+            fecha_cancelacion: document.getElementById("fecha_cancelacion").value,
+            id_cliente: Number(document.getElementById("id_cliente").value),
+            productos
+        };
 
-        /* ----------- Imprimir ----------- */
-        document.getElementById("btn_imprimir").addEventListener("click", () => {
-            const idInput = document.getElementById("id_factura").value;
-
-            if (!facturaId && !idInput) {
-                alert("Primero debe guardar la factura o ingresar un número de factura");
-                return;
-            }
-
-            const idParaImprimir = facturaId || idInput;
-
-            window.open(`${API_URL}/facturas_cancelar/pdf/${idParaImprimir}`, "_blank");
-        });
-
-
-        /* ----------- Búsqueda Cliente ----------- */
-        function realizarBusqueda(inputId, resultsId, endpoint, idField, nameField, secondField) {
-            const input = document.getElementById(inputId);
-            const resultsContainer = document.getElementById(resultsId);
-
-            if (!input || !resultsContainer) return;
-            if (input._searchAttached) return;
-
-            input._searchAttached = true;
-
-            input.addEventListener("input", async () => {
-                const query = input.value.trim();
-
-                if (query.length < 2) {
-                    resultsContainer.innerHTML = "";
-                    return;
-                }
-
-                try {
-                    const res = await fetch(`${endpoint}?q=${encodeURIComponent(query)}`);
-                    const data = await leerJsonSeguro(res, "BUSCAR CLIENTES");
-                    const results = normalizarArray(data, "clientes");
-
-                    if (!res.ok) {
-                        resultsContainer.innerHTML = "";
-                        console.error("Error buscando clientes:", data);
-                        return;
-                    }
-
-                    if (results.length === 0) {
-                        resultsContainer.innerHTML = `
-                        <li style="color:#64748b;">No se encontraron clientes</li>
-                    `;
-                        return;
-                    }
-
-                    resultsContainer.innerHTML = results.map(item => {
-                        const second = item[secondField] ? `<small class="second">${item[secondField]}</small>` : "";
-
-                        return `
-                        <li data-id="${item[idField]}">
-                            <span class="name">${item[nameField]}</span>
-                            ${second}
-                        </li>
-                    `;
-                    }).join("");
-
-                    resultsContainer.querySelectorAll("li").forEach(li => {
-                        li.addEventListener("click", () => {
-                            input.value = li.querySelector(".name").textContent.trim();
-
-                            const targetId = input.dataset.target;
-
-                            if (targetId) {
-                                document.getElementById(targetId).value = li.dataset.id;
-                            }
-
-                            resultsContainer.innerHTML = "";
-                        });
-                    });
-
-                } catch (err) {
-                    console.error("Error buscando clientes:", err);
-                    resultsContainer.innerHTML = "";
-                }
-            });
+        if (!data.id_factura) {
+            showNotice("Ingrese el número de factura.", "error");
+            document.getElementById("id_factura").focus();
+            return;
         }
 
+        if (!data.fecha_cancelacion) {
+            showNotice("Ingrese la fecha de cancelación.", "error");
+            document.getElementById("fecha_cancelacion").focus();
+            return;
+        }
 
-        /* ----------- Agregar Producto ----------- */
-        function agregarProducto() {
-            index++;
+        if (!data.id_cliente) {
+            showNotice("Seleccione un cliente válido desde el buscador.", "error");
+            document.getElementById("searchCliente").focus();
+            return;
+        }
 
-            const tabla = document.getElementById("tabla-productos");
+        if (!Array.isArray(data.productos) || data.productos.length === 0) {
+            showNotice("Debe agregar al menos un producto a cancelar.", "error");
+            return;
+        }
 
-            const fila = `
-            <tr class="producto">
+        for (let i = 0; i < data.productos.length; i++) {
+            const p = data.productos[i];
+
+            if (!p.id_producto) {
+                showNotice(`Seleccione el producto en la fila ${i + 1}.`, "error");
+                return;
+            }
+
+            if (!p.id_lote) {
+                showNotice(`Seleccione el lote en la fila ${i + 1}.`, "error");
+                return;
+            }
+
+            if (!p.cantidad || p.cantidad <= 0) {
+                showNotice(`Ingrese una cantidad válida en la fila ${i + 1}.`, "error");
+                return;
+            }
+
+            if (!p.precio_venta || p.precio_venta <= 0) {
+                showNotice(`Ingrese un precio válido en la fila ${i + 1}.`, "error");
+                return;
+            }
+        }
+
+        console.log("ENVIANDO FACTURA CANCELAR:", data);
+
+        try {
+            const res = await fetch(`${API_URL}/facturas_cancelar`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(data)
+            });
+
+            const result = await leerJsonSeguro(res, "GUARDAR FACTURA CANCELAR");
+
+            if (!result) {
+                showNotice("El servidor devolvió una respuesta no válida al guardar.", "error");
+                return;
+            }
+
+            if (!res.ok) {
+                showNotice(result.message || result.error || "Error HTTP al guardar factura.", "error");
+                return;
+            }
+
+            if (result.ok || result.success) {
+                facturaId = result.id_factura || data.id_factura;
+                showNotice(result.message || "Factura cancelada guardada correctamente.", "ok");
+            } else {
+                showNotice(result.message || result.error || result.detail || "No se pudo guardar.", "error");
+            }
+
+        } catch (error) {
+            console.error("Error enviando factura cancelada:", error);
+            showNotice("Error de conexión con el servidor.", "error");
+        }
+    });
+
+    /* ----------- Imprimir ----------- */
+    document.getElementById("btn_imprimir").addEventListener("click", () => {
+        const idInput = document.getElementById("id_factura").value;
+
+        if (!facturaId && !idInput) {
+            showNotice("Primero debe guardar la factura o ingresar un número de factura.", "error");
+            return;
+        }
+
+        const idParaImprimir = facturaId || idInput;
+        window.open(`${API_URL}/facturas_cancelar/pdf/${idParaImprimir}`, "_blank");
+    });
+
+    document.getElementById("btnLimpiar").addEventListener("click", () => {
+        if (!confirm("¿Limpiar toda la información de esta cancelación?")) return;
+        document.getElementById("form_insertar").reset();
+        document.getElementById("tabla-productos").innerHTML = `
+            <tr id="emptyProductsRow">
+                <td colspan="7" class="empty-row">
+                    No hay productos agregados. Usa el botón “Añadir producto”.
+                </td>
+            </tr>
+        `;
+        document.getElementById("clienteSeleccionado").className = "client-selected";
+        document.getElementById("clienteSeleccionado").textContent = "";
+        document.getElementById("fecha_cancelacion").valueAsDate = new Date();
+        facturaId = null;
+        actualizarResumen();
+    });
+
+    /* ----------- Búsqueda Cliente ----------- */
+    function realizarBusqueda(inputId, resultsId, endpoint, idField, nameField, secondField) {
+        const input = document.getElementById(inputId);
+        const resultsContainer = document.getElementById(resultsId);
+
+        if (!input || !resultsContainer) return;
+        if (input._searchAttached) return;
+
+        input._searchAttached = true;
+
+        input.addEventListener("input", async () => {
+            const query = input.value.trim();
+
+            document.getElementById("id_cliente").value = "";
+            document.getElementById("clienteSeleccionado").className = "client-selected";
+            document.getElementById("clienteSeleccionado").textContent = "";
+
+            if (query.length < 2) {
+                resultsContainer.innerHTML = "";
+                return;
+            }
+
+            try {
+                const res = await fetch(`${endpoint}?q=${encodeURIComponent(query)}`);
+                const data = await leerJsonSeguro(res, "BUSCAR CLIENTES");
+                const results = normalizarArray(data, "clientes");
+
+                if (!res.ok) {
+                    resultsContainer.innerHTML = "";
+                    console.error("Error buscando clientes:", data);
+                    return;
+                }
+
+                if (results.length === 0) {
+                    resultsContainer.innerHTML = `
+                        <li>
+                            <div class="result-title">No se encontraron clientes</div>
+                            <div class="result-meta">Prueba con otro nombre o registra el cliente primero.</div>
+                        </li>
+                    `;
+                    return;
+                }
+
+                resultsContainer.innerHTML = results.map(item => {
+                    const second = item[secondField] ? String(item[secondField]) : "Sin dirección registrada";
+                    return `
+                        <li data-id="${item[idField]}" data-name="${String(item[nameField]).replace(/"/g, '&quot;')}">
+                            <div class="result-title">
+                                <span>${item[nameField]}</span>
+                                <span class="stock-badge stock-ok">ID ${item[idField]}</span>
+                            </div>
+                            <div class="result-meta">${second}</div>
+                        </li>
+                    `;
+                }).join("");
+
+                resultsContainer.querySelectorAll("li[data-id]").forEach(li => {
+                    li.addEventListener("click", () => {
+                        input.value = li.dataset.name;
+                        const targetId = input.dataset.target;
+
+                        if (targetId) {
+                            document.getElementById(targetId).value = li.dataset.id;
+                        }
+
+                        const selected = document.getElementById("clienteSeleccionado");
+                        selected.textContent = `Cliente seleccionado: ${li.dataset.name} · ID ${li.dataset.id}`;
+                        selected.className = "client-selected show";
+
+                        resultsContainer.innerHTML = "";
+                    });
+                });
+
+            } catch (err) {
+                console.error("Error buscando clientes:", err);
+                resultsContainer.innerHTML = "";
+            }
+        });
+    }
+
+    /* ----------- Agregar Producto ----------- */
+    function agregarProducto() {
+        index++;
+        const tabla = document.getElementById("tabla-productos");
+
+        const fila = `
+            <tr class="producto" data-idx="${index}">
                 <td>
                     <input type="text" id="producto_${index}" placeholder="Buscar producto..." autocomplete="off">
                     <ul id="results_producto_${index}" class="results"></ul>
@@ -420,207 +1101,273 @@
 
                 <td>
                     <select name="id_lote[]" id="lote_${index}" required onchange="actualizarPrecioLote(${index})">
-                        <option value="">Elegir lote</option>
+                        <option value="">Primero busca un producto</option>
                     </select>
+                    <div id="lote_info_${index}" class="lote-info"></div>
                 </td>
 
                 <td>
-                    <input type="number" name="cantidad[]" id="cantidad_${index}" step="0.01" required oninput="calcularTotal(${index})">
+                    <input type="number" name="cantidad[]" id="cantidad_${index}" step="0.01" min="0" required oninput="validarCantidad(${index}); calcularTotal(${index})" placeholder="0">
                 </td>
 
                 <td>
-                    <input type="number" name="precio_venta[]" id="precio_venta_${index}" step="0.01" required oninput="calcularTotal(${index})">
+                    <input type="number" name="precio_venta[]" id="precio_venta_${index}" step="0.01" min="0" required oninput="calcularTotal(${index})" placeholder="0">
                 </td>
 
                 <td>
-                    <input type="text" id="total_${index}" readonly value="0">
+                    <input type="text" id="total_${index}" class="product-total" readonly value="$0">
                 </td>
 
-                <td>
-                    <button type="button" onclick="this.closest('tr').remove(); calcularTotalGeneral();">Eliminar</button>
+                <td class="col-accion">
+                    <button type="button" class="btn btn-danger" onclick="this.closest('tr').remove(); updateEmptyRow(); actualizarResumen();">X</button>
                 </td>
             </tr>
         `;
 
-            tabla.insertAdjacentHTML("beforeend", fila);
-            configurarBusquedaProducto(index);
-        }
+        const empty = document.getElementById("emptyProductsRow");
+        if (empty) empty.insertAdjacentHTML("beforebegin", fila);
+        else tabla.insertAdjacentHTML("beforeend", fila);
 
+        configurarBusquedaProducto(index);
+        updateEmptyRow();
+        document.getElementById(`producto_${index}`).focus();
+    }
 
-        /* ----------- Buscar Producto ----------- */
-        function configurarBusquedaProducto(idx) {
-            const input = document.getElementById(`producto_${idx}`);
-            const resultsContainer = document.getElementById(`results_producto_${idx}`);
+    /* ----------- Buscar Producto ----------- */
+    function configurarBusquedaProducto(idx) {
+        const input = document.getElementById(`producto_${idx}`);
+        const resultsContainer = document.getElementById(`results_producto_${idx}`);
 
-            input.addEventListener("input", async () => {
-                const query = input.value.trim();
+        input.addEventListener("input", async () => {
+            const query = input.value.trim();
 
-                if (query.length < 2) {
-                    resultsContainer.innerHTML = "";
-                    return;
-                }
+            document.getElementById(`id_producto_${idx}`).value = "";
+            document.getElementById(`lote_${idx}`).innerHTML = '<option value="">Primero busca un producto</option>';
+            document.getElementById(`lote_info_${idx}`).className = "lote-info";
+            document.getElementById(`lote_info_${idx}`).textContent = "";
 
-                try {
-                    const res = await fetch(`${API_URL}/facturas_cancelar/productos?q=${encodeURIComponent(query)}`);
-                    const data = await leerJsonSeguro(res, `BUSCAR PRODUCTOS FILA ${idx}`);
-                    const results = normalizarArray(data, "productos");
-
-                    if (!res.ok) {
-                        resultsContainer.innerHTML = "";
-                        console.error("Error buscando productos:", data);
-                        return;
-                    }
-
-                    if (results.length === 0) {
-                        resultsContainer.innerHTML = `
-                        <li style="color:#64748b;">No se encontraron productos</li>
-                    `;
-                        return;
-                    }
-
-                    resultsContainer.innerHTML = results.map(item => {
-                        const nombreSeguro = String(item.nombre || "").replace(/'/g, "\\'");
-
-                        return `
-                        <li onclick="seleccionarProducto(${idx}, ${item.id_producto}, '${nombreSeguro}')">
-                            ${item.nombre} - $${Number(item.precio_compra || 0).toLocaleString("es-CO")} 
-                            (Stock: ${item.stock})
-                        </li>
-                    `;
-                    }).join("");
-
-                } catch (err) {
-                    console.error("Error buscando productos:", err);
-                    resultsContainer.innerHTML = "";
-                }
-            });
-        }
-
-
-        /* ----------- Seleccionar Producto ----------- */
-        async function seleccionarProducto(idx, id_producto, nombre) {
-            document.getElementById(`producto_${idx}`).value = nombre;
-            document.getElementById(`id_producto_${idx}`).value = id_producto;
-
-            document.getElementById(`precio_venta_${idx}`).value = "";
-            document.getElementById(`cantidad_${idx}`).value = "";
-            document.getElementById(`total_${idx}`).value = "0";
-
-            document.getElementById(`results_producto_${idx}`).innerHTML = "";
-
-            const selectLote = document.getElementById(`lote_${idx}`);
-            selectLote.innerHTML = '<option value="">Cargando lotes...</option>';
+            if (query.length < 2) {
+                resultsContainer.innerHTML = "";
+                return;
+            }
 
             try {
-                const res = await fetch(`${API_URL}/facturas_cancelar/lotes/${id_producto}`);
-                const data = await leerJsonSeguro(res, `LOTES PRODUCTO ${id_producto}`);
-                const lotes = normalizarArray(data, "lotes");
+                const res = await fetch(`${API_URL}/facturas_cancelar/productos?q=${encodeURIComponent(query)}`);
+                const data = await leerJsonSeguro(res, `BUSCAR PRODUCTOS FILA ${idx}`);
+                const results = normalizarArray(data, "productos");
 
                 if (!res.ok) {
-                    selectLote.innerHTML = '<option value="">Error cargando lotes</option>';
-                    alert(data?.message || data?.error || "Error cargando lotes");
+                    resultsContainer.innerHTML = "";
+                    console.error("Error buscando productos:", data);
                     return;
                 }
 
-                selectLote.innerHTML = '<option value="">Elegir lote</option>';
-
-                if (lotes.length === 0) {
-                    selectLote.innerHTML = '<option value="">Sin lotes disponibles</option>';
+                if (results.length === 0) {
+                    resultsContainer.innerHTML = `
+                        <li>
+                            <div class="result-title">No se encontraron productos</div>
+                            <div class="result-meta">Verifica el nombre o el ID del producto.</div>
+                        </li>
+                    `;
                     return;
                 }
 
-                lotes.forEach(l => {
-                    const option = document.createElement("option");
-                    option.value = l.id_lote;
-                    option.textContent = `Lote: ${l.id_lote} | Costo: $${Number(l.precio_compra || 0).toLocaleString("es-CO")} | Stock: ${l.cantidad_actual}`;
+                resultsContainer.innerHTML = results.map(item => {
+                    const stock = Number(item.stock || 0);
+                    const nombreSeguro = String(item.nombre || "").replace(/"/g, '&quot;');
 
-                    option.dataset.precioCompra = l.precio_compra || 0;
+                    return `
+                        <li data-id="${item.id_producto}" data-name="${nombreSeguro}">
+                            <div class="result-title">
+                                <span>${item.nombre}</span>
+                                <span class="stock-badge ${stockClass(stock)}">${stockText(stock)}</span>
+                            </div>
+                            <div class="result-meta">
+                                <span>ID: ${item.id_producto}</span>
+                                <span>Compra: ${formatMoney(item.precio_compra || 0)}</span>
+                                <span>Stock: ${formatNumber(stock)}</span>
+                            </div>
+                        </li>
+                    `;
+                }).join("");
 
-                    selectLote.appendChild(option);
+                resultsContainer.querySelectorAll("li[data-id]").forEach(li => {
+                    li.addEventListener("click", () => {
+                        seleccionarProducto(idx, Number(li.dataset.id), li.dataset.name);
+                    });
                 });
 
-                selectLote.focus();
-
             } catch (err) {
-                console.error("Error cargando lotes:", err);
+                console.error("Error buscando productos:", err);
+                resultsContainer.innerHTML = "";
+            }
+        });
+    }
+
+    /* ----------- Seleccionar Producto ----------- */
+    async function seleccionarProducto(idx, id_producto, nombre) {
+        document.getElementById(`producto_${idx}`).value = nombre;
+        document.getElementById(`id_producto_${idx}`).value = id_producto;
+        document.getElementById(`precio_venta_${idx}`).value = "";
+        document.getElementById(`cantidad_${idx}`).value = "";
+        document.getElementById(`total_${idx}`).value = "$0";
+        document.getElementById(`total_${idx}`).dataset.valor = 0;
+        document.getElementById(`results_producto_${idx}`).innerHTML = "";
+
+        const selectLote = document.getElementById(`lote_${idx}`);
+        const loteInfo = document.getElementById(`lote_info_${idx}`);
+
+        selectLote.innerHTML = '<option value="">Cargando lotes...</option>';
+        loteInfo.className = "lote-info";
+        loteInfo.textContent = "";
+
+        try {
+            const res = await fetch(`${API_URL}/facturas_cancelar/lotes/${id_producto}`);
+            const data = await leerJsonSeguro(res, `LOTES PRODUCTO ${id_producto}`);
+            const lotes = normalizarArray(data, "lotes");
+
+            if (!res.ok) {
                 selectLote.innerHTML = '<option value="">Error cargando lotes</option>';
-            }
-        }
-
-
-        /* ----------- Actualizar precio automáticamente al cambiar lote ----------- */
-        function actualizarPrecioLote(idx) {
-            const select = document.getElementById(`lote_${idx}`);
-            const selectedOption = select.options[select.selectedIndex];
-
-            if (!selectedOption) return;
-
-            if (!document.getElementById(`precio_venta_${idx}`).value) {
-                document.getElementById(`precio_venta_${idx}`).value = selectedOption.dataset.precioCompra || "";
+                showNotice(data?.message || data?.error || "Error cargando lotes.", "error");
+                return;
             }
 
-            calcularTotal(idx);
-        }
+            selectLote.innerHTML = '<option value="">Seleccionar lote</option>';
 
+            if (lotes.length === 0) {
+                selectLote.innerHTML = '<option value="">Sin lotes disponibles</option>';
+                return;
+            }
 
-        /* ----------- Cálculos ----------- */
-        function calcularTotal(idx) {
-            const cantidad = parseFloat(document.getElementById(`cantidad_${idx}`).value) || 0;
-            const precio = parseFloat(document.getElementById(`precio_venta_${idx}`).value) || 0;
-
-            const total = cantidad * precio;
-
-            document.getElementById(`total_${idx}`).dataset.valor = total;
-            document.getElementById(`total_${idx}`).value = total.toLocaleString("es-CO");
-
-            calcularTotalGeneral();
-        }
-
-        function calcularTotalGeneral() {
-            let totalT = 0;
-
-            document.querySelectorAll('input[id^="total_"]:not(#total_general)').forEach(input => {
-                totalT += Number(input.dataset.valor || 0);
+            lotes.forEach(l => {
+                const option = document.createElement("option");
+                option.value = l.id_lote;
+                option.textContent = `Lote ${l.id_lote} · Costo ${formatMoney(l.precio_compra || 0)} · Stock ${formatNumber(l.cantidad_actual)}`;
+                option.dataset.precioCompra = l.precio_compra || 0;
+                option.dataset.stock = l.cantidad_actual || 0;
+                option.dataset.fecha = l.fecha_ingreso || "Sin fecha";
+                selectLote.appendChild(option);
             });
 
-            document.getElementById("total_general").value = totalT.toLocaleString("es-CO");
+            selectLote.focus();
+
+        } catch (err) {
+            console.error("Error cargando lotes:", err);
+            selectLote.innerHTML = '<option value="">Error cargando lotes</option>';
         }
 
+        actualizarResumen();
+    }
 
-        /* ----------- Navegación con ENTER ----------- */
-        document.addEventListener("keydown", function (e) {
-            if (e.key === "Enter") {
-                const formElements = Array.from(
-                    document.querySelectorAll("input, select, textarea, button:not(.btn-eliminar)")
-                );
+    /* ----------- Actualizar precio automáticamente al cambiar lote ----------- */
+    function actualizarPrecioLote(idx) {
+        const select = document.getElementById(`lote_${idx}`);
+        const selectedOption = select.options[select.selectedIndex];
+        const loteInfo = document.getElementById(`lote_info_${idx}`);
 
-                const idx = formElements.indexOf(document.activeElement);
+        if (!selectedOption || !selectedOption.value) {
+            loteInfo.className = "lote-info";
+            loteInfo.textContent = "";
+            calcularTotal(idx);
+            return;
+        }
 
-                if (idx > -1) {
-                    e.preventDefault();
+        if (!document.getElementById(`precio_venta_${idx}`).value) {
+            document.getElementById(`precio_venta_${idx}`).value = selectedOption.dataset.precioCompra || "";
+        }
 
-                    const next = formElements[idx + 1];
-                    if (next) next.focus();
-                }
+        loteInfo.innerHTML = `
+            <strong>Lote ${selectedOption.value}</strong> · 
+            Stock disponible: ${formatNumber(selectedOption.dataset.stock)} · 
+            Costo: ${formatMoney(selectedOption.dataset.precioCompra)} · 
+            Entrada: ${selectedOption.dataset.fecha}
+        `;
+        loteInfo.className = "lote-info show";
+
+        validarCantidad(idx);
+        calcularTotal(idx);
+    }
+
+    function validarCantidad(idx) {
+        const cantidadInput = document.getElementById(`cantidad_${idx}`);
+        const select = document.getElementById(`lote_${idx}`);
+        const selectedOption = select.options[select.selectedIndex];
+
+        if (!selectedOption || !selectedOption.value) {
+            cantidadInput.style.borderColor = "";
+            return;
+        }
+
+        const stock = Number(selectedOption.dataset.stock || 0);
+        const cantidad = Number(cantidadInput.value || 0);
+
+        if (cantidad > stock) {
+            cantidadInput.style.borderColor = "var(--red)";
+            cantidadInput.style.boxShadow = "0 0 0 4px rgba(239, 68, 68, .15)";
+        } else {
+            cantidadInput.style.borderColor = "";
+            cantidadInput.style.boxShadow = "";
+        }
+    }
+
+    /* ----------- Cálculos ----------- */
+    function calcularTotal(idx) {
+        const cantidad = parseFloat(document.getElementById(`cantidad_${idx}`).value) || 0;
+        const precio = parseFloat(document.getElementById(`precio_venta_${idx}`).value) || 0;
+        const total = cantidad * precio;
+
+        document.getElementById(`total_${idx}`).dataset.valor = total;
+        document.getElementById(`total_${idx}`).value = formatMoney(total);
+
+        actualizarResumen();
+    }
+
+    function calcularTotalGeneral() {
+        actualizarResumen();
+    }
+
+    /* ----------- Navegación con ENTER ----------- */
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+            const active = document.activeElement;
+
+            if (active && active.closest(".results")) return;
+
+            const formElements = Array.from(
+                document.querySelectorAll("input, select, textarea, button")
+            ).filter(el => !el.disabled && el.offsetParent !== null);
+
+            const idx = formElements.indexOf(active);
+
+            if (idx > -1) {
+                e.preventDefault();
+                const next = formElements[idx + 1];
+                if (next) next.focus();
             }
-        });
+        }
+    });
 
+    document.addEventListener("click", (e) => {
+        if (!e.target.closest(".field") && !e.target.closest("td")) {
+            document.querySelectorAll(".results").forEach(r => r.innerHTML = "");
+        }
+    });
 
-        /* ----------- Inicialización ----------- */
-        document.addEventListener("DOMContentLoaded", () => {
-            realizarBusqueda(
-                "searchCliente",
-                "resultsCliente",
-                `${API_URL}/facturas_cancelar/clientes`,
-                "id_cliente",
-                "nombre",
-                "direccion"
-            );
+    /* ----------- Inicialización ----------- */
+    document.addEventListener("DOMContentLoaded", () => {
+        realizarBusqueda(
+            "searchCliente",
+            "resultsCliente",
+            `${API_URL}/facturas_cancelar/clientes`,
+            "id_cliente",
+            "nombre",
+            "direccion"
+        );
 
-            document.getElementById("btnAgregar").addEventListener("click", () => agregarProducto());
-            document.getElementById("fecha_cancelacion").valueAsDate = new Date();
-        });
-    </script>
+        document.getElementById("btnAgregar").addEventListener("click", () => agregarProducto());
+        document.getElementById("fecha_cancelacion").valueAsDate = new Date();
+        actualizarResumen();
+    });
+</script>
 </body>
-
 </html>

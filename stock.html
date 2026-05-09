@@ -1,34 +1,357 @@
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lista de STOCK</title>
+    <title>Control de Stock - Aglo Cantos</title>
     <link rel="stylesheet" href="diseño.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
     <style>
-        .text-negativo {
-    color: #ef4444; /* Rojo */
-    font-weight: bold;
-    background-color: #fee2e2;
-    padding: 2px 6px;
-    border-radius: 4px;
-}
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-#tabla tr:hover {
-    background-color: #f1f5f9; /* Efecto hover para la lista */
-}
+        :root {
+            --bg: #0d0f1a;
+            --panel: #12152a;
+            --panel-2: #161929;
+            --border: #1e2340;
+            --border-soft: #2a2f52;
+            --text: #e2e4ef;
+            --muted: #8b90b0;
+            --muted-2: #5a5f7d;
+            --blue: #4f8cff;
+            --green: #10b981;
+            --orange: #f97316;
+            --purple: #a855f7;
+            --red: #ef4444;
+            --yellow: #fbbf24;
+        }
 
-/* Alineación de números a la derecha para mejor lectura */
-#tabla td:nth-child(n+3) {
-    text-align: right;
-    font-family: 'Courier New', Courier, monospace; /* Opcional: números monoespaciados */
-}
+        body {
+            font-family: 'DM Sans', Arial, sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(79, 140, 255, .12), transparent 32%),
+                radial-gradient(circle at bottom right, rgba(168, 85, 247, .10), transparent 28%),
+                var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        #keinerprue {
+            background: rgba(18, 21, 42, .92);
+            border-bottom: 1px solid var(--border);
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            backdrop-filter: blur(12px);
+        }
+
+        #keinerprue button {
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13px;
+            padding: 14px 12px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all .2s ease;
+        }
+
+        #keinerprue button:hover { color: var(--text); border-bottom-color: var(--blue); }
+        #keinerprue button:nth-child(4) { color: #fff; border-bottom-color: var(--blue); }
+        #logo { margin-left: auto; height: 36px; border-radius: 6px; object-fit: cover; }
+
+        .main { padding: 28px 28px 44px; max-width: 1320px; margin: 0 auto; }
+
+        .page-head {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        .page-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 6px;
+            letter-spacing: -.4px;
+        }
+
+        .page-sub { font-size: 13px; color: var(--muted-2); }
+
+        .page-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(79, 140, 255, .10);
+            color: var(--blue);
+            border: 1px solid rgba(79, 140, 255, .20);
+            font-size: 12px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .card {
+            background: linear-gradient(180deg, rgba(255,255,255,.02), transparent), var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; }
+        .card.productos::before { background: linear-gradient(90deg, var(--blue), #7b5ea7); }
+        .card.disponible::before { background: linear-gradient(90deg, var(--green), #34d399); }
+        .card.alerta::before { background: linear-gradient(90deg, var(--red), var(--orange)); }
+        .card.valor::before { background: linear-gradient(90deg, var(--purple), #ec4899); }
+
+        .card-icon {
+            width: 38px; height: 38px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 10px;
+            font-size: 18px;
+            margin-bottom: 12px;
+        }
+        .productos .card-icon { background: rgba(79,140,255,.12); }
+        .disponible .card-icon { background: rgba(16,185,129,.12); }
+        .alerta .card-icon { background: rgba(239,68,68,.12); }
+        .valor .card-icon { background: rgba(168,85,247,.12); }
+
+        .card-label {
+            font-size: 11px;
+            color: var(--muted-2);
+            text-transform: uppercase;
+            letter-spacing: .7px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .card-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 22px;
+            font-weight: 600;
+            color: #fff;
+            letter-spacing: -.5px;
+        }
+
+        .card-note { margin-top: 8px; font-size: 12px; color: var(--muted-2); }
+
+        .layout-grid {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        .panel {
+            background: linear-gradient(180deg, rgba(255,255,255,.02), transparent), var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 18px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .panel-title { font-size: 14px; font-weight: 700; color: #c8cbde; }
+        .panel-meta { font-size: 12px; color: var(--muted-2); }
+        .panel-body { padding: 18px 20px; }
+
+        .filters { display: grid; gap: 14px; }
+
+        .field { display: grid; gap: 7px; }
+        .field label {
+            font-size: 11px;
+            color: var(--muted-2);
+            text-transform: uppercase;
+            letter-spacing: .7px;
+            font-weight: 700;
+        }
+
+        input, select {
+            width: 100%;
+            background: #0d0f1a;
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 11px 12px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 13px;
+            outline: none;
+            transition: border-color .2s, box-shadow .2s;
+        }
+
+        input:focus, select:focus {
+            border-color: rgba(79, 140, 255, .65);
+            box-shadow: 0 0 0 3px rgba(79, 140, 255, .12);
+        }
+
+        .filter-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+
+        .btn {
+            border: none;
+            border-radius: 10px;
+            padding: 11px 13px;
+            cursor: pointer;
+            font-family: 'DM Sans', sans-serif;
+            font-weight: 700;
+            font-size: 12px;
+            transition: transform .15s, border-color .15s, background .15s;
+        }
+        .btn:hover { transform: translateY(-1px); }
+        .btn-primary { background: var(--blue); color: #fff; }
+        .btn-soft { background: #0d0f1a; color: var(--muted); border: 1px solid var(--border); }
+        .btn-soft:hover { color: var(--text); border-color: var(--border-soft); }
+
+        .insight-list { display: grid; gap: 10px; margin-top: 18px; }
+        .insight-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px;
+            background: #0d0f1a;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+        .insight-label { font-size: 12px; color: var(--muted); }
+        .insight-value { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; color: #fff; }
+
+        .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 999px;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        .dot-ok { background: var(--green); }
+        .dot-low { background: var(--yellow); }
+        .dot-zero { background: var(--orange); }
+        .dot-neg { background: var(--red); }
+
+        .table-wrap { overflow-x: auto; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 980px; }
+
+        thead th {
+            background: #0d0f1a;
+            color: var(--muted-2);
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .6px;
+            padding: 13px 16px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        thead th:not(:nth-child(2)) { text-align: right; }
+        tbody tr { border-bottom: 1px solid #161929; transition: background .15s; }
+        tbody tr:hover { background: #161929; }
+        tbody tr:last-child { border-bottom: none; }
+
+        tbody td {
+            padding: 14px 16px;
+            color: #c8cbde;
+            vertical-align: middle;
+        }
+        tbody td:not(:nth-child(2)) {
+            text-align: right;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+        }
+
+        .product-cell { display: grid; gap: 3px; }
+        .product-name { color: #fff; font-weight: 700; }
+        .product-id { color: var(--muted-2); font-size: 11px; }
+
+        .stock-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 6px;
+            min-width: 92px;
+            padding: 4px 9px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .stock-ok { background: rgba(16,185,129,.12); color: var(--green); }
+        .stock-low { background: rgba(251,191,36,.12); color: var(--yellow); }
+        .stock-zero { background: rgba(249,115,22,.12); color: var(--orange); }
+        .stock-neg { background: rgba(239,68,68,.12); color: var(--red); }
+
+        .movement-chip {
+            display: inline-flex;
+            padding: 2px 7px;
+            border-radius: 6px;
+            background: rgba(79, 140, 255, .10);
+            color: var(--blue);
+            font-weight: 700;
+            font-size: 11px;
+        }
+
+        .empty-state {
+            padding: 34px 20px;
+            text-align: center;
+            color: var(--muted-2);
+        }
+
+        .loading-row td { color: var(--muted-2); text-align: center !important; padding: 34px 20px; }
+
+        .error-box {
+            margin-top: 16px;
+            background: rgba(239, 68, 68, .10);
+            border: 1px solid rgba(239, 68, 68, .25);
+            color: #fecaca;
+            padding: 12px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            display: none;
+        }
+
+        @media (max-width: 1050px) {
+            .cards { grid-template-columns: repeat(2, 1fr); }
+            .layout-grid { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 640px) {
+            #keinerprue { padding: 0 12px; }
+            #keinerprue button { font-size: 12px; padding: 12px 8px; }
+            #logo { width: 100%; max-width: 90px; margin-left: 0; }
+            .main { padding: 18px 14px 34px; }
+            .page-head { align-items: flex-start; flex-direction: column; }
+            .cards { grid-template-columns: 1fr; }
+            .filter-actions { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 
 <body>
-    
     <header id="keinerprue">
         <button onclick="window.location.href='ventas_diarias.html'">Ventas diarias</button>
         <button onclick="window.location.href='promedio_mensual.html'">Promedio mensual</button>
@@ -37,65 +360,363 @@
         <button onclick="window.location.href='clientes.html'">Clientes</button>
         <button onclick="window.location.href='facturas_fianza.html'">Facturas para fianza</button>
         <button onclick="window.location.href='factura_cancelar.html'">Facturas para Cancelar</button>
-        <img src="imagenes/logo.jpg" alt="Descripción de la imagen" id="logo">
-
+        <img src="imagenes/logo.jpg" alt="Logo empresa" id="logo">
     </header>
 
-    <h1>Lista de Elementos</h1>
-    <table id="tabla">
-        <thead>
-            <tr>
-                <th>ID Producto</th>
-                <th>Nombre</th>
-                <th>Precio Compra</th>
-                <th>Total Venta</th>
-                <th>Total Entrada</th>
-                <th>Total Fianza</th>
-                <th>Facturas Canceladas</th>
-                <th>Stock</th>
+    <main class="main">
+        <section class="page-head">
+            <div>
+                <h1 class="page-title">📦 Control de Stock</h1>
+                <p class="page-sub">Vista operativa para detectar faltantes, negativos y productos con mayor movimiento.</p>
+            </div>
+            <div class="page-badge" id="lastUpdate">Actualizando datos...</div>
+        </section>
 
-            </tr>
-        </thead>
-        <tbody>
-        </tbody>
-    </table>
+        <section class="cards">
+            <article class="card productos">
+                <div class="card-icon">🏷️</div>
+                <div class="card-label">Productos cargados</div>
+                <div class="card-value" id="kpiProductos">0</div>
+                <div class="card-note">Referencias en inventario</div>
+            </article>
+
+            <article class="card disponible">
+                <div class="card-icon">✅</div>
+                <div class="card-label">Unidades disponibles</div>
+                <div class="card-value" id="kpiStock">0</div>
+                <div class="card-note">Suma neta del stock actual</div>
+            </article>
+
+            <article class="card alerta">
+                <div class="card-icon">🚨</div>
+                <div class="card-label">Alertas de stock</div>
+                <div class="card-value" id="kpiAlertas">0</div>
+                <div class="card-note">Negativos, cero o stock bajo</div>
+            </article>
+
+            <article class="card valor">
+                <div class="card-icon">💎</div>
+                <div class="card-label">Valor estimado</div>
+                <div class="card-value" id="kpiValor">$0</div>
+                <div class="card-note">Stock positivo × precio compra</div>
+            </article>
+        </section>
+
+        <section class="layout-grid">
+            <aside class="panel">
+                <div class="panel-header">
+                    <div>
+                        <div class="panel-title">Filtros rápidos</div>
+                        <div class="panel-meta">Control visual del inventario</div>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div class="filters">
+                        <div class="field">
+                            <label for="buscarProducto">Buscar producto</label>
+                            <input id="buscarProducto" type="search" placeholder="Nombre o ID del producto">
+                        </div>
+
+                        <div class="field">
+                            <label for="estadoStock">Estado del stock</label>
+                            <select id="estadoStock">
+                                <option value="todos">Todos los estados</option>
+                                <option value="negativo">Stock negativo</option>
+                                <option value="cero">Sin stock</option>
+                                <option value="bajo">Stock bajo</option>
+                                <option value="ok">Stock estable</option>
+                            </select>
+                        </div>
+
+                        <div class="field">
+                            <label for="ordenStock">Ordenar por</label>
+                            <select id="ordenStock">
+                                <option value="alerta">Prioridad de alerta</option>
+                                <option value="stockAsc">Stock menor a mayor</option>
+                                <option value="stockDesc">Stock mayor a menor</option>
+                                <option value="nombreAsc">Nombre A-Z</option>
+                                <option value="movimientoDesc">Mayor movimiento</option>
+                                <option value="valorDesc">Mayor valor estimado</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-actions">
+                            <button class="btn btn-primary" id="btnAplicar" type="button">Aplicar</button>
+                            <button class="btn btn-soft" id="btnLimpiar" type="button">Limpiar</button>
+                        </div>
+                    </div>
+
+                    <div class="insight-list">
+                        <div class="insight-item">
+                            <span class="insight-label"><span class="status-dot dot-neg"></span>Negativos</span>
+                            <span class="insight-value" id="insNegativos">0</span>
+                        </div>
+                        <div class="insight-item">
+                            <span class="insight-label"><span class="status-dot dot-zero"></span>Sin stock</span>
+                            <span class="insight-value" id="insCero">0</span>
+                        </div>
+                        <div class="insight-item">
+                            <span class="insight-label"><span class="status-dot dot-low"></span>Stock bajo</span>
+                            <span class="insight-value" id="insBajo">0</span>
+                        </div>
+                        <div class="insight-item">
+                            <span class="insight-label"><span class="status-dot dot-ok"></span>Estables</span>
+                            <span class="insight-value" id="insOk">0</span>
+                        </div>
+                    </div>
+
+                    <div class="error-box" id="errorBox"></div>
+                </div>
+            </aside>
+
+            <section class="panel">
+                <div class="panel-header">
+                    <div>
+                        <div class="panel-title">📋 Matriz de existencias</div>
+                        <div class="panel-meta" id="tableMeta">Cargando registros...</div>
+                    </div>
+                    <span class="movement-chip" id="chipVista">Vista operativa</span>
+                </div>
+                <div class="table-wrap">
+                    <table id="tabla">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Producto</th>
+                                <th>Precio compra</th>
+                                <th>Entradas</th>
+                                <th>Ventas</th>
+                                <th>Fianza</th>
+                                <th>Canceladas</th>
+                                <th>Movimiento</th>
+                                <th>Valor stock</th>
+                                <th>Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="loading-row">
+                                <td colspan="10">Cargando información de stock...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </section>
+    </main>
+
     <script src="config.js"></script>
     <script>
-        // Hacer la petición al archivo PHP
-        fetch(`${API_URL}/stock/stock`)
-    .then(response => response.json())
-    .then(data => {
-        const tbody = document.querySelector('#tabla tbody');
-        tbody.innerHTML = ''; // Limpiar tabla antes de cargar
+        let stockOriginal = [];
+        let stockFiltrado = [];
 
-        data.forEach(item => {
-            // Formateadores rápidos
-            const fMoneda = (n) => Number(n).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
-            // Cambia fNumero para que acepte decimales
-            const fNumero = (n) => Number(n).toLocaleString('es-CO', { 
-                minimumFractionDigits: 0, 
-                maximumFractionDigits: 2 
-            });
-            const tr = document.createElement('tr');
-            
-            // Si el stock es negativo, le damos un color especial
-            const stockClase = item.stock < 0 ? 'text-negativo' : '';
+        const $ = (id) => document.getElementById(id);
 
-            tr.innerHTML = `
-                <td>${item.id_producto}</td>
-                <td><strong>${item.nombre}</strong></td>
-                <td>${fMoneda(item.precio_compra)}</td>
-                <td>${fNumero(item.total_venta)}</td>
-                <td>${fNumero(item.total_entrada)}</td>
-                <td>${fNumero(item.total_fianza)}</td>
-                <td>${fNumero(item.total_cancelado)}</td>
-                <td class="${stockClase}"><strong>${item.stock} un.</strong></td>
-            `;
-            tbody.appendChild(tr);
+        const fMoneda = (n) => Number(n || 0).toLocaleString('es-CO', {
+            style: 'currency',
+            currency: 'COP',
+            maximumFractionDigits: 0
         });
-    })
-    .catch(error => console.error('Error cargando el stock:', error));
+
+        const fNumero = (n) => Number(n || 0).toLocaleString('es-CO', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2
+        });
+
+        function normalizarItem(item) {
+            const precio = Number(item.precio_compra || 0);
+            const stock = Number(item.stock || 0);
+            const entradas = Number(item.total_entrada || 0);
+            const ventas = Number(item.total_venta || 0);
+            const fianza = Number(item.total_fianza || 0);
+            const canceladas = Number(item.total_cancelado || 0);
+            const movimiento = ventas + fianza + canceladas;
+            const valorStock = Math.max(stock, 0) * precio;
+
+            return {
+                ...item,
+                id_producto: item.id_producto,
+                nombre: String(item.nombre || 'Sin nombre'),
+                precio_compra: precio,
+                total_entrada: entradas,
+                total_venta: ventas,
+                total_fianza: fianza,
+                total_cancelado: canceladas,
+                stock,
+                movimiento,
+                valorStock,
+                estado: obtenerEstadoStock(stock)
+            };
+        }
+
+        function obtenerEstadoStock(stock) {
+            if (stock < 0) return 'negativo';
+            if (stock === 0) return 'cero';
+            if (stock > 0 && stock <= 5) return 'bajo';
+            return 'ok';
+        }
+
+        function prioridadEstado(estado) {
+            const prioridad = { negativo: 1, cero: 2, bajo: 3, ok: 4 };
+            return prioridad[estado] || 99;
+        }
+
+        function stockPill(item) {
+            const config = {
+                negativo: { cls: 'stock-neg', text: 'Negativo' },
+                cero: { cls: 'stock-zero', text: 'Sin stock' },
+                bajo: { cls: 'stock-low', text: 'Bajo' },
+                ok: { cls: 'stock-ok', text: 'Estable' }
+            }[item.estado];
+
+            return `<span class="stock-pill ${config.cls}">${fNumero(item.stock)} un.</span>`;
+        }
+
+        function calcularResumen(data) {
+            const totalProductos = data.length;
+            const stockTotal = data.reduce((s, item) => s + Number(item.stock || 0), 0);
+            const valorTotal = data.reduce((s, item) => s + Number(item.valorStock || 0), 0);
+            const negativos = data.filter(item => item.estado === 'negativo').length;
+            const cero = data.filter(item => item.estado === 'cero').length;
+            const bajo = data.filter(item => item.estado === 'bajo').length;
+            const ok = data.filter(item => item.estado === 'ok').length;
+            const alertas = negativos + cero + bajo;
+
+            $('kpiProductos').textContent = fNumero(totalProductos);
+            $('kpiStock').textContent = fNumero(stockTotal);
+            $('kpiAlertas').textContent = fNumero(alertas);
+            $('kpiValor').textContent = fMoneda(valorTotal);
+
+            $('insNegativos').textContent = fNumero(negativos);
+            $('insCero').textContent = fNumero(cero);
+            $('insBajo').textContent = fNumero(bajo);
+            $('insOk').textContent = fNumero(ok);
+        }
+
+        function aplicarFiltros() {
+            const busqueda = $('buscarProducto').value.trim().toLowerCase();
+            const estado = $('estadoStock').value;
+            const orden = $('ordenStock').value;
+
+            stockFiltrado = stockOriginal.filter(item => {
+                const coincideTexto = !busqueda ||
+                    String(item.id_producto).includes(busqueda) ||
+                    item.nombre.toLowerCase().includes(busqueda);
+
+                const coincideEstado = estado === 'todos' || item.estado === estado;
+                return coincideTexto && coincideEstado;
+            });
+
+            stockFiltrado.sort((a, b) => {
+                switch (orden) {
+                    case 'stockAsc': return a.stock - b.stock;
+                    case 'stockDesc': return b.stock - a.stock;
+                    case 'nombreAsc': return a.nombre.localeCompare(b.nombre, 'es');
+                    case 'movimientoDesc': return b.movimiento - a.movimiento;
+                    case 'valorDesc': return b.valorStock - a.valorStock;
+                    case 'alerta':
+                    default:
+                        return prioridadEstado(a.estado) - prioridadEstado(b.estado) || a.stock - b.stock;
+                }
+            });
+
+            renderTabla(stockFiltrado);
+        }
+
+        function renderTabla(data) {
+            const tbody = document.querySelector('#tabla tbody');
+            tbody.innerHTML = '';
+
+            $('tableMeta').textContent = `${data.length} de ${stockOriginal.length} registros visibles`;
+
+            if (!data.length) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="10" class="empty-state">No hay productos que coincidan con los filtros aplicados.</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            data.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.id_producto}</td>
+                    <td>
+                        <div class="product-cell">
+                            <span class="product-name">${item.nombre}</span>
+                            <span class="product-id">Código interno: ${item.id_producto}</span>
+                        </div>
+                    </td>
+                    <td>${fMoneda(item.precio_compra)}</td>
+                    <td>${fNumero(item.total_entrada)}</td>
+                    <td>${fNumero(item.total_venta)}</td>
+                    <td>${fNumero(item.total_fianza)}</td>
+                    <td>${fNumero(item.total_cancelado)}</td>
+                    <td>${fNumero(item.movimiento)}</td>
+                    <td>${fMoneda(item.valorStock)}</td>
+                    <td>${stockPill(item)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function limpiarFiltros() {
+            $('buscarProducto').value = '';
+            $('estadoStock').value = 'todos';
+            $('ordenStock').value = 'alerta';
+            aplicarFiltros();
+        }
+
+        async function cargarStock() {
+            const tbody = document.querySelector('#tabla tbody');
+            const errorBox = $('errorBox');
+
+            try {
+                errorBox.style.display = 'none';
+                const response = await fetch(`${API_URL}/stock/stock`);
+                const text = await response.text();
+
+                let data;
+                try {
+                    data = JSON.parse(text);
+                } catch (error) {
+                    throw new Error('El servidor no devolvió una respuesta JSON válida.');
+                }
+
+                if (!response.ok) {
+                    throw new Error(data.message || data.error || 'Error HTTP al cargar stock.');
+                }
+
+                if (!Array.isArray(data)) {
+                    throw new Error('La respuesta del servidor no tiene formato de lista.');
+                }
+
+                stockOriginal = data.map(normalizarItem);
+                calcularResumen(stockOriginal);
+                aplicarFiltros();
+
+                const ahora = new Date();
+                $('lastUpdate').textContent = `Última actualización: ${ahora.toLocaleString('es-CO')}`;
+            } catch (error) {
+                console.error('Error cargando el stock:', error);
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="10" class="empty-state">No se pudo cargar la información de stock.</td>
+                    </tr>
+                `;
+                errorBox.textContent = error.message || 'Error desconocido al cargar el stock.';
+                errorBox.style.display = 'block';
+                $('lastUpdate').textContent = 'Error de carga';
+            }
+        }
+
+        $('btnAplicar').addEventListener('click', aplicarFiltros);
+        $('btnLimpiar').addEventListener('click', limpiarFiltros);
+        $('buscarProducto').addEventListener('input', aplicarFiltros);
+        $('estadoStock').addEventListener('change', aplicarFiltros);
+        $('ordenStock').addEventListener('change', aplicarFiltros);
+
+        cargarStock();
     </script>
 </body>
-
 </html>
