@@ -75,6 +75,8 @@
         #keinerprue button.active {
             color: #fff;
             border-bottom-color: var(--red);
+            background: rgba(239, 68, 68, .08);
+            border-radius: 6px 6px 0 0;
         }
 
         #logo {
@@ -220,9 +222,18 @@
         }
 
         input[readonly] {
-            background: #11172b;
-            color: var(--text-soft);
+            background: #0d1224;
+            color: var(--muted);
             cursor: not-allowed;
+            border-color: rgba(36, 42, 77, .8);
+        }
+
+        /* El input ID producto (número) centrado y más compacto */
+        input[name="id_producto[]"] {
+            text-align: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            color: var(--text-soft);
         }
 
         input::placeholder {
@@ -296,11 +307,26 @@
             border-bottom: 1px solid var(--border);
         }
 
+        /* Fix: rounded corners para la primera y última celda del header */
+        .product-table thead th:first-child { border-radius: 14px 0 0 0; }
+        .product-table thead th:last-child  { border-radius: 0 14px 0 0; }
+
+        /* Fix crítico: evita que el browser aplique fondo blanco a las celdas */
         .product-table tbody td {
+            background: #0b0f1d;
             padding: 12px 14px;
             border-bottom: 1px solid rgba(36, 42, 77, .65);
             vertical-align: top;
             position: relative;
+        }
+
+        /* Fix: rounded corners para la última fila */
+        .product-table tbody tr:last-child td:first-child { border-radius: 0 0 0 14px; }
+        .product-table tbody tr:last-child td:last-child  { border-radius: 0 0 14px 0; }
+
+        /* Hover en filas de producto */
+        .product-table tbody tr.producto:hover td {
+            background: #0e1328;
         }
 
         .product-table tbody tr:last-child td {
@@ -327,6 +353,11 @@
             color: var(--green) !important;
             font-weight: 800;
             text-align: right;
+            /* Distingue visualmente que es solo lectura */
+            background: rgba(16, 185, 129, .06) !important;
+            border-color: rgba(16, 185, 129, .18) !important;
+            cursor: default;
+            pointer-events: none;
         }
 
         .btn {
@@ -359,6 +390,19 @@
             background: var(--bg-soft);
             border: 1px solid var(--border-strong);
             color: var(--text);
+        }
+
+        /* Añadir producto button: tono azul suave para diferenciarlo */
+        .products-toolbar .btn-secondary {
+            background: rgba(79, 140, 255, .1);
+            border-color: rgba(79, 140, 255, .3);
+            color: #93c5fd;
+        }
+
+        .products-toolbar .btn-secondary:hover {
+            background: rgba(79, 140, 255, .18);
+            border-color: rgba(79, 140, 255, .5);
+            color: #bfdbfe;
         }
 
         .btn-blue {
@@ -497,8 +541,9 @@
         }
 
         .summary-card.total {
-            background: linear-gradient(135deg, rgba(239, 68, 68, .14), rgba(249, 115, 22, .08));
-            border-color: rgba(239, 68, 68, .28);
+            background: linear-gradient(135deg, rgba(239, 68, 68, .16), rgba(249, 115, 22, .10));
+            border-color: rgba(239, 68, 68, .35);
+            box-shadow: 0 0 30px rgba(239, 68, 68, .08);
         }
 
         .summary-label {
@@ -528,6 +573,9 @@
             justify-content: flex-end;
             gap: 12px;
             flex-wrap: wrap;
+            border-top: 1px solid var(--border);
+            margin-top: 4px;
+            padding-top: 22px;
         }
 
         .notice {
@@ -1272,9 +1320,9 @@
             return;
         }
 
-        if (!document.getElementById(`precio_venta_${idx}`).value) {
-            document.getElementById(`precio_venta_${idx}`).value = selectedOption.dataset.precioCompra || "";
-        }
+        // if (!document.getElementById(`precio_venta_${idx}`).value) {
+        //     document.getElementById(`precio_venta_${idx}`).value = selectedOption.dataset.precioCompra || "";
+        // }
 
         loteInfo.innerHTML = `
             <strong>Lote ${selectedOption.value}</strong> · 
