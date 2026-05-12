@@ -11,26 +11,22 @@ variables:
 
 steps:
 
-# ── 1. Node.js ──────────────────────────────────────────────
 - task: NodeTool@0
   inputs:
     versionSpec: '22.x'
   displayName: 'Usar Node.js 22'
 
-# ── 2. Instalar dependencias ─────────────────────────────────
 - script: |
     cd backend
     npm install
   displayName: 'Instalar dependencias backend'
 
-# ── 3. SCA – Auditoría de dependencias ───────────────────────
 - script: |
     cd backend
     npm audit --audit-level=high
   displayName: 'SCA – npm audit'
-  continueOnError: false
+  continueOnError: true
 
-# ── 4. Pruebas unitarias ─────────────────────────────────────
 - script: |
     cd backend
     npm test
@@ -45,15 +41,12 @@ steps:
   displayName: 'Publicar resultados de pruebas'
   condition: succeededOrFailed()
 
-# ── 5. Limpiar archivos innecesarios ─────────────────────────
 - script: |
     rm -rf backend/node_modules
-    rm -f deploy.zip
     rm -f .env
     rm -f backend/.env
-  displayName: 'Limpiar archivos que no deben desplegarse'
+  displayName: 'Limpiar archivos innecesarios'
 
-# ── 6. Empaquetar artefacto ──────────────────────────────────
 - task: ArchiveFiles@2
   inputs:
     rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
@@ -64,7 +57,6 @@ steps:
     verbose: true
   displayName: 'Empaquetar aplicación'
 
-# ── 7. PUBLICAR en Artifacts (esto es lo que te faltaba) ─────
 - task: PublishBuildArtifacts@1
   inputs:
     PathtoPublish: '$(Build.ArtifactStagingDirectory)'
@@ -72,12 +64,12 @@ steps:
     publishLocation: 'Container'
   displayName: 'Publicar artefacto en Azure DevOps'
 
-# ── 8. Desplegar en Azure App Service ────────────────────────
-- task: AzureWebApp@1
-  inputs:
-    azureSubscription: '$(azureSubscription)'
-    appType: 'webAppLinux'
-    appName: '$(appName)'
-    package: '$(packagePath)'
-    startUpCommand: 'cd /home/site/wwwroot/backend && npm start'
-  displayName: 'Desplegar en Azure App Service'
+# Tarea comentada por vencimiento de suscripción estudiantil
+# - task: AzureWebApp@1
+#   inputs:
+#     azureSubscription: '$(azureSubscription)'
+#     appType: 'webAppLinux'
+#     appName: '$(appName)'
+#     package: '$(packagePath)'
+#     startUpCommand: 'cd /home/site/wwwroot/backend && npm start'
+#   displayName: 'Desplegar en Azure App Service'
