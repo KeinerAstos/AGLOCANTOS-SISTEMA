@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "jest --passWithNoTests"
   },
   "keywords": [],
   "author": "",
@@ -18,5 +19,8 @@
     "multer": "^2.1.1",
     "mysql2": "^3.22.2",
     "pdfkit": "^0.18.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
   }
 }
