@@ -7,24 +7,45 @@ pool:
 variables:
   azureSubscription: 'str-app-connection-2'
   appName: 'str-app'
-  packagePath: '$(Build.ArtifactStagingDirectory)/app.zip'
+  packagePath: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
 
 steps:
+
 - task: NodeTool@0
   inputs:
     versionSpec: '22.x'
   displayName: 'Usar Node.js 22'
+
 - script: |
     cd backend
     npm install
   displayName: 'Instalar dependencias backend'
 
 - script: |
-    rm -rf node_modules
-    rm -f deploy.zip
+    cd backend
+    npm audit --audit-level=high
+  displayName: 'SCA – npm audit'
+  continueOnError: true
+
+- script: |
+    cd backend
+    npm test
+  displayName: 'Ejecutar pruebas unitarias'
+
+- task: PublishTestResults@2
+  inputs:
+    testResultsFormat: 'JUnit'
+    testResultsFiles: '**/junit.xml'
+    mergeTestResults: true
+    testRunTitle: 'Unit Tests – api-nodejs'
+  displayName: 'Publicar resultados de pruebas'
+  condition: succeededOrFailed()
+
+- script: |
+    rm -rf backend/node_modules
     rm -f .env
     rm -f backend/.env
-  displayName: 'Limpiar archivos que no deben desplegarse'
+  displayName: 'Limpiar archivos innecesarios'
 
 - task: ArchiveFiles@2
   inputs:
@@ -36,11 +57,19 @@ steps:
     verbose: true
   displayName: 'Empaquetar aplicación'
 
-- task: AzureWebApp@1
+- task: PublishBuildArtifacts@1
   inputs:
-    azureSubscription: '$(azureSubscription)'
-    appType: 'webAppLinux'
-    appName: '$(appName)'
-    package: '$(packagePath)'
-    startUpCommand: 'cd /home/site/wwwroot/backend && npm start'
-  displayName: 'Desplegar en Azure App Service'
+    PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+    ArtifactName: 'drop'
+    publishLocation: 'Container'
+  displayName: 'Publicar artefacto en Azure DevOps'
+
+# Tarea comentada por vencimiento de suscripción estudiantil
+# - task: AzureWebApp@1
+#   inputs:
+#     azureSubscription: '$(azureSubscription)'
+#     appType: 'webAppLinux'
+#     appName: '$(appName)'
+#     package: '$(packagePath)'
+#     startUpCommand: 'cd /home/site/wwwroot/backend && npm start'
+#   displayName: 'Desplegar en Azure App Service'
