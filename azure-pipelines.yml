@@ -65,11 +65,11 @@ steps:
   displayName: 'Publicar artefacto en Azure DevOps'
 
 # Tarea comentada por vencimiento de suscripción estudiantil
-# - task: AzureWebApp@1
-#   inputs:
-#     azureSubscription: '$(azureSubscription)'
-#     appType: 'webAppLinux'
-#     appName: '$(appName)'
-#     package: '$(packagePath)'
-#     startUpCommand: 'cd /home/site/wwwroot/backend && npm start'
-#   displayName: 'Desplegar en Azure App Service'
+- task: AzureWebApp@1
+  inputs:
+    azureSubscription: '$(azureSubscription)'
+    appType: 'webAppLinux'
+    appName: '$(appName)'
+    package: '$(packagePath)'
+    startUpCommand: 'cd /home/site/wwwroot/backend && npm start'
+  displayName: 'Desplegar en Azure App Service'
