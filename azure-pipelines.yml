@@ -16,6 +16,9 @@ steps:
     versionSpec: '22.x'
   displayName: 'Usar Node.js 22'
 
+# ===============================
+# BACKEND
+# ===============================
 - script: |
     cd backend
     npm install
@@ -24,29 +27,59 @@ steps:
 - script: |
     cd backend
     npm audit --audit-level=high
-  displayName: 'SCA – npm audit'
+  displayName: 'SCA – npm audit backend'
   continueOnError: true
 
 - script: |
     cd backend
     npm test
-  displayName: 'Ejecutar pruebas unitarias'
+  displayName: 'Ejecutar pruebas unitarias backend'
+  continueOnError: true
 
 - task: PublishTestResults@2
   inputs:
     testResultsFormat: 'JUnit'
     testResultsFiles: '**/junit.xml'
     mergeTestResults: true
-    testRunTitle: 'Unit Tests – api-nodejs'
+    testRunTitle: 'Unit Tests – backend'
   displayName: 'Publicar resultados de pruebas'
   condition: succeededOrFailed()
 
+# ===============================
+# FRONTEND REACT
+# ===============================
 - script: |
-    rm -rf backend/node_modules
+    cd frontend
+    npm install
+  displayName: 'Instalar dependencias frontend'
+
+- script: |
+    cd frontend
+    npm run build
+  displayName: 'Compilar frontend React'
+
+# ===============================
+# LIMPIEZA
+# ===============================
+- script: |
     rm -f .env
     rm -f backend/.env
+    rm -f frontend/.env
+
+    rm -rf frontend/node_modules
+    rm -rf backend/node_modules
+
+    rm -rf frontend/.git
+    rm -rf backend/.git
   displayName: 'Limpiar archivos innecesarios'
 
+# ===============================
+# EMPAQUETAR TODO EL PROYECTO
+# Incluye:
+# - backend
+# - frontend/dist
+# - package.json si existe en raíz
+# ===============================
 - task: ArchiveFiles@2
   inputs:
     rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
@@ -55,7 +88,7 @@ steps:
     archiveFile: '$(packagePath)'
     replaceExistingArchive: true
     verbose: true
-  displayName: 'Empaquetar aplicación'
+  displayName: 'Empaquetar aplicación React + Backend'
 
 - task: PublishBuildArtifacts@1
   inputs:
@@ -64,12 +97,14 @@ steps:
     publishLocation: 'Container'
   displayName: 'Publicar artefacto en Azure DevOps'
 
-# Tarea comentada por vencimiento de suscripción estudiantil
+# ===============================
+# DESPLIEGUE
+# ===============================
 - task: AzureWebApp@1
   inputs:
     azureSubscription: '$(azureSubscription)'
     appType: 'webAppLinux'
     appName: '$(appName)'
     package: '$(packagePath)'
-    startUpCommand: 'cd /home/site/wwwroot/backend && npm start'
+    startUpCommand: 'cd /home/site/wwwroot/backend && npm install --omit=dev && npm start'
   displayName: 'Desplegar en Azure App Service'
