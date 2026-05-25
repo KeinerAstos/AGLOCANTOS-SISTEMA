@@ -4,7 +4,12 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'clave_temporal_segura';
+const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '8h';
+
+if (!JWT_SECRET) {
+  throw new Error('Falta la variable de entorno JWT_SECRET');
+}
 
 // REGISTRAR USUARIO
 router.post('/register', async (req, res) => {
@@ -18,9 +23,11 @@ router.post('/register', async (req, res) => {
       });
     }
 
+    const emailNormalizado = String(email).trim().toLowerCase();
+
     const verificarSql = 'SELECT id_usuario FROM usuarios WHERE email = ?';
 
-    db.query(verificarSql, [email], async (err, result) => {
+    db.query(verificarSql, [emailNormalizado], async (err, result) => {
       if (err) {
         console.error('Error verificando usuario:', err);
         return res.status(500).json({
@@ -46,7 +53,7 @@ router.post('/register', async (req, res) => {
 
       db.query(
         insertarSql,
-        [nombre, email, passwordHash, 'usuario', 1],
+        [nombre.trim(), emailNormalizado, passwordHash, 'usuario', 1],
         (err, result) => {
           if (err) {
             console.error('Error registrando usuario:', err);
@@ -88,6 +95,8 @@ router.post('/login', (req, res) => {
       });
     }
 
+    const emailNormalizado = String(usuario).trim().toLowerCase();
+
     const sql = `
       SELECT 
         id_usuario,
@@ -101,7 +110,7 @@ router.post('/login', (req, res) => {
       LIMIT 1
     `;
 
-    db.query(sql, [usuario], async (err, result) => {
+    db.query(sql, [emailNormalizado], async (err, result) => {
       if (err) {
         console.error('Error consultando usuario:', err);
         return res.status(500).json({
@@ -143,7 +152,7 @@ router.post('/login', (req, res) => {
         },
         JWT_SECRET,
         {
-          expiresIn: '8h'
+          expiresIn: JWT_EXPIRES_IN
         }
       );
 
@@ -174,7 +183,7 @@ router.post('/login', (req, res) => {
 router.get('/validate', (req, res) => {
   const authHeader = req.headers.authorization;
 
-  if (!authHeader) {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({
       ok: false,
       message: 'Token no enviado'

@@ -3,10 +3,33 @@ const router = express.Router();
 const db = require('../config/db');
 
 // ===============================
+// HELPERS
+// ===============================
+function getPagination(req, defaultLimit = 10, maxLimit = 50) {
+  const limitRaw = Number(req.query.limit || defaultLimit);
+  const pageRaw = Number(req.query.page || 1);
+
+  const limit = Math.min(
+    Math.max(Number.isNaN(limitRaw) ? defaultLimit : limitRaw, 1),
+    maxLimit
+  );
+
+  const page = Math.max(Number.isNaN(pageRaw) ? 1 : pageRaw, 1);
+  const offset = (page - 1) * limit;
+
+  return { limit, page, offset };
+}
+
+function getSearch(req) {
+  return String(req.query.q || '').trim();
+}
+
+// ===============================
 // BUSCAR CLIENTE
+// GET /clientes/search_cliente?q=texto
 // ===============================
 router.get('/search_cliente', (req, res) => {
-  const search = String(req.query.q || "").toLowerCase().trim();
+  const search = getSearch(req).toLowerCase();
 
   const sql = `
     SELECT 
@@ -16,13 +39,15 @@ router.get('/search_cliente', (req, res) => {
       telefono
     FROM clientes
     WHERE LOWER(nombre) LIKE ?
+       OR CAST(id_cliente AS CHAR) LIKE ?
+       OR telefono LIKE ?
     ORDER BY nombre ASC
     LIMIT 10
   `;
 
   const likeSearch = `%${search}%`;
 
-  db.query(sql, [likeSearch], (err, result) => {
+  db.query(sql, [likeSearch, likeSearch, likeSearch], (err, result) => {
     if (err) {
       console.error("❌ Error buscando cliente:", err);
       return res.status(500).json({
@@ -43,13 +68,11 @@ router.get('/search_cliente', (req, res) => {
   });
 });
 
-
 // ===============================
 // CREAR CLIENTE
+// POST /clientes/crear_cliente
 // ===============================
 router.post('/crear_cliente', (req, res) => {
-  console.log("📥 BODY CREAR CLIENTE:", req.body);
-
   const { nombre_cliente, direccion, telefono } = req.body;
 
   if (!nombre_cliente || !telefono) {
@@ -66,7 +89,7 @@ router.post('/crear_cliente', (req, res) => {
     VALUES (?, ?, ?)
   `;
 
-  db.query(sql, [nombre_cliente, direccion || '', telefono], (err, result) => {
+  db.query(sql, [nombre_cliente.trim(), direccion || '', telefono.trim()], (err, result) => {
     if (err) {
       console.error("❌ Error creando cliente:", err);
       return res.status(500).json({
@@ -84,70 +107,226 @@ router.post('/crear_cliente', (req, res) => {
   });
 });
 
+// ===============================
+// RESUMEN CARTERA
+// GET /clientes/resumen_cartera
+// ===============================
+router.get('/resumen_cartera', (req, res) => {
+  const sql = `
+    SELECT
+      COALESCE(SUM(fac.precio_venta * fac.cantidad), 0) AS total_cartera,
+      COUNT(DISTINCT fac.id_cliente) AS clientes_con_deuda,
+      COUNT(DISTINCT fac.id_factura) AS facturas_pendientes,
+      COALESCE(AVG(cliente_deuda.total_cliente), 0) AS promedio_por_cliente
+    FROM facturas_f fac
+    LEFT JOIN (
+      SELECT 
+        id_cliente,
+        SUM(precio_venta * cantidad) AS total_cliente
+      FROM facturas_f
+      GROUP BY id_cliente
+    ) AS cliente_deuda
+      ON cliente_deuda.id_cliente = fac.id_cliente
+  `;
+
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.error("❌ Error calculando resumen cartera:", err);
+      return res.status(500).json({
+        success: false,
+        message: "Error calculando resumen cartera",
+        error: err.sqlMessage || err.message
+      });
+    }
+
+    return res.json(result[0] || {
+      total_cartera: 0,
+      clientes_con_deuda: 0,
+      facturas_pendientes: 0,
+      promedio_por_cliente: 0
+    });
+  });
+});
 
 // ===============================
-// LISTA GENERAL DE CLIENTES
+// LISTA GENERAL DE CLIENTES PAGINADA
+// GET /clientes/lista_clientes?page=1&limit=10&q=texto
 // ===============================
 router.get('/lista_clientes', (req, res) => {
-  const sql = `
+  const { limit, page, offset } = getPagination(req, 10, 50);
+  const search = getSearch(req);
+
+  const where = search
+    ? `WHERE nombre LIKE ? OR telefono LIKE ? OR CAST(id_cliente AS CHAR) LIKE ?`
+    : '';
+
+  const params = search ? [`%${search}%`, `%${search}%`, `%${search}%`] : [];
+
+  const sqlData = `
     SELECT 
       id_cliente,
       nombre,
       direccion,
       telefono
     FROM clientes
-    ORDER BY nombre ASC
+    ${where}
+    ORDER BY id_cliente DESC
+    LIMIT ? OFFSET ?
   `;
 
-  db.query(sql, (err, result) => {
+  const sqlCount = `
+    SELECT COUNT(*) AS total
+    FROM clientes
+    ${where}
+  `;
+
+  db.query(sqlCount, params, (err, countRows) => {
     if (err) {
-      console.error("❌ Error listando clientes:", err);
+      console.error("❌ Error contando clientes:", err);
       return res.status(500).json({
         success: false,
-        message: "Error listando clientes",
+        message: "Error contando clientes",
         error: err.sqlMessage || err.message
       });
     }
 
-    return res.json(result);
+    db.query(sqlData, [...params, limit, offset], (err, result) => {
+      if (err) {
+        console.error("❌ Error listando clientes:", err);
+        return res.status(500).json({
+          success: false,
+          message: "Error listando clientes",
+          error: err.sqlMessage || err.message
+        });
+      }
+
+      const total = Number(countRows[0]?.total || 0);
+
+      return res.json({
+        data: result,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit)
+        }
+      });
+    });
   });
 });
 
-
 // ===============================
-// LISTA DE CLIENTES CON DEUDA
+// LISTA DE CLIENTES CON DEUDA PAGINADA
+// GET /clientes/lista_deuda?page=1&limit=8&q=texto&nivel=todos|alta|media|baja
 // ===============================
 router.get('/lista_deuda', (req, res) => {
-  const sql = `
-    SELECT 
-      cli.id_cliente AS id_cliente,
-      cli.nombre AS nombre,
-      SUM(fac.precio_venta * fac.cantidad) AS precio_venta
+  const { limit, page, offset } = getPagination(req, 8, 50);
+  const search = getSearch(req);
+  const nivel = String(req.query.nivel || 'todos').toLowerCase();
+
+  const havingParts = [`SUM(fac.precio_venta * fac.cantidad) > 0`];
+  const params = [];
+
+  let where = '';
+
+  if (search) {
+    where = `
+      WHERE cli.nombre LIKE ?
+         OR CAST(cli.id_cliente AS CHAR) LIKE ?
+         OR cli.telefono LIKE ?
+    `;
+    params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+  }
+
+  if (nivel === 'alta') {
+    havingParts.push(`SUM(fac.precio_venta * fac.cantidad) >= 500000`);
+  }
+
+  if (nivel === 'media') {
+    havingParts.push(`SUM(fac.precio_venta * fac.cantidad) >= 100000`);
+    havingParts.push(`SUM(fac.precio_venta * fac.cantidad) < 500000`);
+  }
+
+  if (nivel === 'baja') {
+    havingParts.push(`SUM(fac.precio_venta * fac.cantidad) < 100000`);
+  }
+
+  const baseQuery = `
     FROM clientes AS cli
     INNER JOIN facturas_f AS fac 
       ON cli.id_cliente = fac.id_cliente
-    GROUP BY cli.id_cliente, cli.nombre
-    HAVING SUM(fac.precio_venta * fac.cantidad) > 0
-    ORDER BY precio_venta DESC
+    ${where}
+    GROUP BY cli.id_cliente, cli.nombre, cli.telefono
+    HAVING ${havingParts.join(' AND ')}
   `;
 
-  db.query(sql, (err, result) => {
+  const sqlData = `
+    SELECT 
+      cli.id_cliente AS id_cliente,
+      cli.nombre AS nombre,
+      cli.telefono AS telefono,
+      SUM(fac.precio_venta * fac.cantidad) AS deuda,
+      COUNT(DISTINCT fac.id_factura) AS facturas_pendientes,
+      MAX(fac.fecha_venta) AS ultima_factura
+    ${baseQuery}
+    ORDER BY deuda DESC
+    LIMIT ? OFFSET ?
+  `;
+
+  const sqlCount = `
+    SELECT COUNT(*) AS total
+    FROM (
+      SELECT cli.id_cliente
+      ${baseQuery}
+    ) AS deuda_clientes
+  `;
+
+  db.query(sqlCount, params, (err, countRows) => {
     if (err) {
-      console.error("❌ Error listando deuda:", err);
+      console.error("❌ Error contando deuda:", err);
       return res.status(500).json({
         success: false,
-        message: "Error listando clientes con deuda",
+        message: "Error contando clientes con deuda",
         error: err.sqlMessage || err.message
       });
     }
 
-    return res.json(result);
+    db.query(sqlData, [...params, limit, offset], (err, result) => {
+      if (err) {
+        console.error("❌ Error listando deuda:", err);
+        return res.status(500).json({
+          success: false,
+          message: "Error listando clientes con deuda",
+          error: err.sqlMessage || err.message
+        });
+      }
+
+      const total = Number(countRows[0]?.total || 0);
+
+      return res.json({
+        data: result.map(row => ({
+          id_cliente: Number(row.id_cliente),
+          nombre: row.nombre,
+          telefono: row.telefono,
+          deuda: Number(row.deuda || 0),
+          facturas_pendientes: Number(row.facturas_pendientes || 0),
+          ultima_factura: row.ultima_factura
+        })),
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit)
+        }
+      });
+    });
   });
 });
 
-
 // ===============================
 // TOTAL DEUDA
+// Se deja por compatibilidad
+// GET /clientes/total_deuda
 // ===============================
 router.get('/total_deuda', (req, res) => {
   const sql = `
@@ -170,12 +349,13 @@ router.get('/total_deuda', (req, res) => {
   });
 });
 
-
 // ===============================
-// DETALLE FACTURAS DE CLIENTE
+// DETALLE FACTURAS DE CLIENTE LIMITADO
+// GET /clientes/detalle_factura/:id?page=1&limit=5
 // ===============================
 router.get('/detalle_factura/:id', (req, res) => {
   const idCliente = Number(req.params.id);
+  const { limit, page, offset } = getPagination(req, 5, 30);
 
   if (!idCliente || Number.isNaN(idCliente)) {
     return res.status(400).json({
@@ -184,38 +364,69 @@ router.get('/detalle_factura/:id', (req, res) => {
     });
   }
 
-  const sql = `
+  const sqlCount = `
+    SELECT COUNT(*) AS total
+    FROM (
+      SELECT id_factura
+      FROM facturas_f
+      WHERE id_cliente = ?
+      GROUP BY id_factura, fecha_venta
+    ) AS facturas_cliente
+  `;
+
+  const sqlData = `
     SELECT 
       id_factura,
       SUM(precio_venta * cantidad) AS total,
-      DATE_FORMAT(fecha_venta, '%Y-%m-%d') AS fecha_venta
+      DATE_FORMAT(fecha_venta, '%Y-%m-%d') AS fecha_venta,
+      COUNT(*) AS items
     FROM facturas_f
     WHERE id_cliente = ?
     GROUP BY id_factura, fecha_venta
     ORDER BY fecha_venta DESC, id_factura DESC
+    LIMIT ? OFFSET ?
   `;
 
-  db.query(sql, [idCliente], (err, result) => {
+  db.query(sqlCount, [idCliente], (err, countRows) => {
     if (err) {
-      console.error("❌ Error consultando detalle factura:", err);
+      console.error("❌ Error contando facturas:", err);
       return res.status(500).json({
         success: false,
-        message: "Error consultando facturas del cliente",
+        message: "Error contando facturas del cliente",
         error: err.sqlMessage || err.message
       });
     }
 
-    return res.json(result);
+    db.query(sqlData, [idCliente, limit, offset], (err, result) => {
+      if (err) {
+        console.error("❌ Error consultando detalle factura:", err);
+        return res.status(500).json({
+          success: false,
+          message: "Error consultando facturas del cliente",
+          error: err.sqlMessage || err.message
+        });
+      }
+
+      const total = Number(countRows[0]?.total || 0);
+
+      return res.json({
+        data: result,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit)
+        }
+      });
+    });
   });
 });
 
-
 // ===============================
 // CANCELAR / SALDAR FACTURA
+// POST /clientes/cancelar_factura
 // ===============================
 router.post('/cancelar_factura', (req, res) => {
-  console.log("📥 BODY CANCELAR FACTURA:", req.body);
-
   const { id_factura, fecha_cancelacion } = req.body;
 
   if (!id_factura || !fecha_cancelacion) {

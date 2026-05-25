@@ -201,8 +201,27 @@ router.post('/', (req, res) => {
 // ===============================
 // LISTAR VENTAS
 // ===============================
+
+// ===============================
+// LISTAR VENTAS / HISTORIAL PAGINADO
+// ===============================
+// Mantiene la misma ruta:
+// GET /ventas
+// GET /ventas?limitDias=10&page=1
+// GET /ventas?fecha=2026-05-24
+
 router.get('/', (req, res) => {
-  const sql = `
+  const fecha = req.query.fecha ? String(req.query.fecha).trim() : "";
+
+  const limitDias = Math.min(
+    Math.max(Number(req.query.limitDias) || 10, 1),
+    30
+  );
+
+  const page = Math.max(Number(req.query.page) || 1, 1);
+  const offset = (page - 1) * limitDias;
+
+  const baseSelect = `
     SELECT
       V.id_venta AS id_venta,
       V.id_producto AS id_producto,
@@ -213,27 +232,140 @@ router.get('/', (req, res) => {
       V.precio_venta AS precio_venta,
       (V.cantidad_venta * L.precio_compra) AS total_compra,
       (V.cantidad_venta * V.precio_venta) AS total_venta,
-      DATE_FORMAT(V.fecha_venta, '%Y-%m-%d') AS fecha_venta
+      DATE_FORMAT(V.fecha_venta, '%Y-%m-%d') AS fecha_venta,
+      DATE_FORMAT(V.fecha_venta, '%Y-%m-%d') AS fecha_dia
     FROM ventas V
     JOIN lotes L ON V.id_lote = L.id_lote
     JOIN inventario I ON I.id_producto = V.id_producto
-    ORDER BY V.fecha_venta DESC, V.id_venta DESC
   `;
 
-  db.query(sql, (err, result) => {
+  // ===============================
+  // CASO 1: BUSCAR UNA FECHA EXACTA
+  // ===============================
+  if (fecha) {
+    const sqlFecha = `
+      ${baseSelect}
+      WHERE DATE(V.fecha_venta) = ?
+      ORDER BY V.fecha_venta DESC, V.id_venta DESC
+    `;
+
+    db.query(sqlFecha, [fecha], (err, ventas) => {
+      if (err) {
+        console.error("❌ Error listando ventas por fecha:", err);
+        return res.status(500).json({
+          success: false,
+          message: "Error listando ventas por fecha",
+          error: err.sqlMessage || err.message
+        });
+      }
+
+      const totalDia = ventas.reduce((total, venta) => {
+        return total + Number(venta.total_venta || 0);
+      }, 0);
+
+      return res.json({
+        success: true,
+        modo: "fecha",
+        fecha,
+        page: 1,
+        limitDias: 1,
+        hasMore: false,
+        dias: [
+          {
+            fecha,
+            cantidad_ventas: ventas.length,
+            total_dia: totalDia,
+            ventas
+          }
+        ]
+      });
+    });
+
+    return;
+  }
+
+  // ===============================
+  // CASO 2: ÚLTIMOS N DÍAS CON VENTAS
+  // ===============================
+  const sqlDias = `
+    SELECT DATE_FORMAT(fecha_venta, '%Y-%m-%d') AS fecha
+    FROM ventas
+    GROUP BY DATE_FORMAT(fecha_venta, '%Y-%m-%d')
+    ORDER BY fecha DESC
+    LIMIT ? OFFSET ?
+  `;
+
+  db.query(sqlDias, [limitDias + 1, offset], (err, diasRows) => {
     if (err) {
-      console.error("❌ Error listando ventas:", err);
+      console.error("❌ Error consultando días de ventas:", err);
       return res.status(500).json({
         success: false,
-        message: "Error listando ventas",
+        message: "Error consultando días de ventas",
         error: err.sqlMessage || err.message
       });
     }
 
-    return res.json(result);
+    const hasMore = diasRows.length > limitDias;
+    const diasPagina = diasRows.slice(0, limitDias);
+    const fechas = diasPagina.map((row) => row.fecha);
+
+    if (fechas.length === 0) {
+      return res.json({
+        success: true,
+        modo: "ultimos",
+        page,
+        limitDias,
+        hasMore: false,
+        dias: []
+      });
+    }
+
+    const placeholders = fechas.map(() => "?").join(",");
+
+    const sqlVentas = `
+      ${baseSelect}
+      WHERE DATE_FORMAT(V.fecha_venta, '%Y-%m-%d') IN (${placeholders})
+      ORDER BY V.fecha_venta DESC, V.id_venta DESC
+    `;
+
+    db.query(sqlVentas, fechas, (err, ventasRows) => {
+      if (err) {
+        console.error("❌ Error consultando historial de ventas:", err);
+        return res.status(500).json({
+          success: false,
+          message: "Error consultando historial de ventas",
+          error: err.sqlMessage || err.message
+        });
+      }
+
+      const dias = fechas.map((fechaDia) => {
+        const ventasDia = ventasRows.filter((venta) => {
+          return String(venta.fecha_dia) === String(fechaDia);
+        });
+
+        const totalDia = ventasDia.reduce((total, venta) => {
+          return total + Number(venta.total_venta || 0);
+        }, 0);
+
+        return {
+          fecha: fechaDia,
+          cantidad_ventas: ventasDia.length,
+          total_dia: totalDia,
+          ventas: ventasDia
+        };
+      });
+
+      return res.json({
+        success: true,
+        modo: "ultimos",
+        page,
+        limitDias,
+        hasMore,
+        dias
+      });
+    });
   });
 });
-
 
 // ===============================
 // ELIMINAR VENTA

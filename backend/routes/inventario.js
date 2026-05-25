@@ -2,6 +2,18 @@ const express = require('express');
 const router = express.Router();
 const db = require('../config/db');
 
+// ===============================
+// HELPERS
+// ===============================
+function toNumber(value, fallback = 0) {
+  const num = Number(value);
+  return Number.isNaN(num) ? fallback : num;
+}
+
+function normalizeStockFilter(stock) {
+  const allowed = ['all', 'positive', 'zero', 'negative'];
+  return allowed.includes(stock) ? stock : 'all';
+}
 
 // ===============================
 // BUSCAR PRODUCTOS
@@ -40,9 +52,11 @@ router.get('/search', (req, res) => {
   });
 });
 
-
 // ===============================
 // OBTENER LOTES DE UN PRODUCTO
+// Compatible:
+// GET /inventario/lotes/1              -> devuelve array, para no romper Ventas
+// GET /inventario/lotes/1?page=1&limit=5 -> devuelve objeto paginado
 // ===============================
 router.get('/lotes/:id', (req, res) => {
   const idProducto = Number(req.params.id);
@@ -54,31 +68,101 @@ router.get('/lotes/:id', (req, res) => {
     });
   }
 
-  const sql = `
-    SELECT 
-      id_lote, 
-      precio_compra, 
-      cantidad_actual, 
-      DATE_FORMAT(fecha_ingreso, '%Y-%m-%d') AS fecha_ingreso
+  const usePagination =
+    req.query.page !== undefined ||
+    req.query.limit !== undefined ||
+    req.query.paginated === 'true';
+
+  if (!usePagination) {
+    const sql = `
+      SELECT 
+        id_lote, 
+        id_compra,
+        cantidad_inicial,
+        cantidad_actual,
+        precio_compra,
+        (cantidad_actual * precio_compra) AS valor_lote,
+        DATE_FORMAT(fecha_ingreso, '%Y-%m-%d') AS fecha_ingreso
+      FROM lotes
+      WHERE id_producto = ?
+      ORDER BY fecha_ingreso DESC, id_lote DESC
+    `;
+
+    db.query(sql, [idProducto], (err, result) => {
+      if (err) {
+        console.error("❌ Error obteniendo lotes:", err);
+        return res.status(500).json({
+          success: false,
+          message: "Error obteniendo lotes",
+          error: err.sqlMessage || err.message
+        });
+      }
+
+      return res.json(result);
+    });
+
+    return;
+  }
+
+  const page = Math.max(toNumber(req.query.page, 1), 1);
+  const limit = Math.min(Math.max(toNumber(req.query.limit, 5), 1), 50);
+  const offset = (page - 1) * limit;
+
+  const sqlCount = `
+    SELECT COUNT(*) AS totalRows
     FROM lotes
     WHERE id_producto = ?
-    ORDER BY fecha_ingreso DESC, id_lote DESC
   `;
 
-  db.query(sql, [idProducto], (err, result) => {
+  db.query(sqlCount, [idProducto], (err, countRows) => {
     if (err) {
-      console.error("❌ Error obteniendo lotes:", err);
+      console.error("❌ Error contando lotes:", err);
       return res.status(500).json({
         success: false,
-        message: "Error obteniendo lotes",
+        message: "Error contando lotes",
         error: err.sqlMessage || err.message
       });
     }
 
-    return res.json(result);
+    const totalRows = Number(countRows[0]?.totalRows || 0);
+    const totalPages = Math.max(Math.ceil(totalRows / limit), 1);
+
+    const sql = `
+      SELECT 
+        id_lote, 
+        id_compra,
+        cantidad_inicial,
+        cantidad_actual,
+        precio_compra,
+        (cantidad_actual * precio_compra) AS valor_lote,
+        DATE_FORMAT(fecha_ingreso, '%Y-%m-%d') AS fecha_ingreso
+      FROM lotes
+      WHERE id_producto = ?
+      ORDER BY fecha_ingreso DESC, id_lote DESC
+      LIMIT ? OFFSET ?
+    `;
+
+    db.query(sql, [idProducto, limit, offset], (err, result) => {
+      if (err) {
+        console.error("❌ Error obteniendo lotes paginados:", err);
+        return res.status(500).json({
+          success: false,
+          message: "Error obteniendo lotes",
+          error: err.sqlMessage || err.message
+        });
+      }
+
+      return res.json({
+        success: true,
+        page,
+        limit,
+        totalRows,
+        totalPages,
+        items: result
+      });
+    });
   });
 });
-
 
 // ===============================
 // CREAR PRODUCTO
@@ -92,7 +176,7 @@ router.post('/producto', (req, res) => {
     precio_compra_inicial
   } = req.body;
 
-  if (!nombre_producto) {
+  if (!nombre_producto || !String(nombre_producto).trim()) {
     return res.status(400).json({
       success: false,
       message: "El nombre del producto es obligatorio",
@@ -100,6 +184,7 @@ router.post('/producto', (req, res) => {
     });
   }
 
+  const nombreProducto = String(nombre_producto).trim();
   const stockInicial = Number(stock_inicial || 0);
   const precioInicial = Number(precio_compra_inicial || 0);
 
@@ -107,6 +192,20 @@ router.post('/producto', (req, res) => {
     return res.status(400).json({
       success: false,
       message: "Stock inicial o precio inválido"
+    });
+  }
+
+  if (stockInicial < 0) {
+    return res.status(400).json({
+      success: false,
+      message: "El stock inicial no puede ser negativo"
+    });
+  }
+
+  if (stockInicial > 0 && precioInicial <= 0) {
+    return res.status(400).json({
+      success: false,
+      message: "Si agregas stock inicial, debes indicar precio de compra"
     });
   }
 
@@ -137,7 +236,7 @@ router.post('/producto', (req, res) => {
         VALUES (?, ?)
       `;
 
-      connection.query(sqlProducto, [nombre_producto, precioInicial], (err, resultProducto) => {
+      connection.query(sqlProducto, [nombreProducto, precioInicial], (err, resultProducto) => {
         if (err) {
           return connection.rollback(() => {
             connection.release();
@@ -159,21 +258,25 @@ router.post('/producto', (req, res) => {
             VALUES (?, ?, ?, ?, ?, NOW())
           `;
 
-          connection.query(sqlLote, [idProducto, null, stockInicial, stockInicial, precioInicial], (err) => {
-            if (err) {
-              return connection.rollback(() => {
-                connection.release();
-                console.error("❌ Error creando lote inicial:", err);
-                return res.status(500).json({
-                  success: false,
-                  message: "Error creando lote inicial",
-                  error: err.sqlMessage || err.message
+          connection.query(
+            sqlLote,
+            [idProducto, null, stockInicial, stockInicial, precioInicial],
+            (err) => {
+              if (err) {
+                return connection.rollback(() => {
+                  connection.release();
+                  console.error("❌ Error creando lote inicial:", err);
+                  return res.status(500).json({
+                    success: false,
+                    message: "Error creando lote inicial",
+                    error: err.sqlMessage || err.message
+                  });
                 });
-              });
-            }
+              }
 
-            finalizarCreacion();
-          });
+              finalizarCreacion();
+            }
+          );
         } else {
           finalizarCreacion();
         }
@@ -205,7 +308,6 @@ router.post('/producto', (req, res) => {
     });
   });
 });
-
 
 // ===============================
 // ENTRADA DE INVENTARIO
@@ -400,44 +502,203 @@ router.post('/entrada', (req, res) => {
   });
 });
 
-
 // ===============================
-// RESUMEN INVENTARIO
+// RESUMEN INVENTARIO PROFESIONAL
+// Compatible:
+// GET /inventario/resumen -> array antiguo
+// GET /inventario/resumen?page=1&limit=10&q=mdf&stock=all -> objeto paginado
+// stock: all | positive | zero | negative
 // ===============================
 router.get('/resumen', (req, res) => {
-  const sql = `
+  const usePagination =
+    req.query.page !== undefined ||
+    req.query.limit !== undefined ||
+    req.query.q !== undefined ||
+    req.query.stock !== undefined;
+
+  const page = Math.max(toNumber(req.query.page, 1), 1);
+  const limit = Math.min(Math.max(toNumber(req.query.limit, 10), 1), 50);
+  const offset = (page - 1) * limit;
+  const q = String(req.query.q || '').trim();
+  const stock = normalizeStockFilter(String(req.query.stock || 'all'));
+
+  const where = [];
+  const params = [];
+
+  if (q) {
+    where.push('i.nombre LIKE ?');
+    params.push(`%${q}%`);
+  }
+
+  const stockExpr = `
+    COALESCE((
+      SELECT SUM(l.cantidad_actual)
+      FROM lotes l
+      WHERE l.id_producto = i.id_producto
+    ), 0)
+  `;
+
+  if (stock === 'positive') {
+    where.push(`${stockExpr} > 0`);
+  }
+
+  if (stock === 'zero') {
+    where.push(`${stockExpr} = 0`);
+  }
+
+  if (stock === 'negative') {
+    where.push(`${stockExpr} < 0`);
+  }
+
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+  const selectBase = `
     SELECT 
       i.id_producto,
       i.nombre,
-      COALESCE((
-        SELECT SUM(l.cantidad_actual)
-        FROM lotes l
-        WHERE l.id_producto = i.id_producto
-      ), 0) AS stock_total,
+      ${stockExpr} AS stock_total,
       (
         SELECT l2.precio_compra
         FROM lotes l2
         WHERE l2.id_producto = i.id_producto
         ORDER BY l2.id_lote DESC
         LIMIT 1
-      ) AS precio_compra
+      ) AS precio_compra,
+      (
+        SELECT COUNT(*)
+        FROM lotes l3
+        WHERE l3.id_producto = i.id_producto
+      ) AS total_lotes,
+      (
+        ${stockExpr} *
+        COALESCE((
+          SELECT l4.precio_compra
+          FROM lotes l4
+          WHERE l4.id_producto = i.id_producto
+          ORDER BY l4.id_lote DESC
+          LIMIT 1
+        ), 0)
+      ) AS valor_estimado
     FROM inventario i
-    ORDER BY i.nombre ASC
+    ${whereSql}
   `;
 
-  db.query(sql, (err, result) => {
+  if (!usePagination) {
+    const sqlLegacy = `
+      ${selectBase}
+      ORDER BY i.nombre ASC
+    `;
+
+    db.query(sqlLegacy, params, (err, result) => {
+      if (err) {
+        console.error("❌ Error cargando resumen inventario:", err);
+        return res.status(500).json({
+          success: false,
+          message: "Error cargando resumen de inventario",
+          error: err.sqlMessage || err.message
+        });
+      }
+
+      return res.json(result);
+    });
+
+    return;
+  }
+
+  const sqlCount = `
+    SELECT COUNT(*) AS totalRows
+    FROM inventario i
+    ${whereSql}
+  `;
+
+  db.query(sqlCount, params, (err, countRows) => {
     if (err) {
-      console.error("❌ Error cargando resumen inventario:", err);
+      console.error("❌ Error contando inventario:", err);
       return res.status(500).json({
         success: false,
-        message: "Error cargando resumen de inventario",
+        message: "Error contando inventario",
         error: err.sqlMessage || err.message
       });
     }
 
-    return res.json(result);
+    const totalRows = Number(countRows[0]?.totalRows || 0);
+    const totalPages = Math.max(Math.ceil(totalRows / limit), 1);
+
+    const sqlItems = `
+      ${selectBase}
+      ORDER BY i.nombre ASC
+      LIMIT ? OFFSET ?
+    `;
+
+    db.query(sqlItems, [...params, limit, offset], (err, items) => {
+      if (err) {
+        console.error("❌ Error cargando inventario paginado:", err);
+        return res.status(500).json({
+          success: false,
+          message: "Error cargando resumen de inventario",
+          error: err.sqlMessage || err.message
+        });
+      }
+
+      const sqlKpis = `
+        SELECT
+          COUNT(*) AS totalProductos,
+          COALESCE(SUM(stock_total), 0) AS stockTotal,
+          SUM(CASE WHEN stock_total < 0 THEN 1 ELSE 0 END) AS productosNegativos,
+          COALESCE(SUM(
+            CASE 
+              WHEN stock_total > 0 THEN stock_total * COALESCE(precio_compra, 0)
+              ELSE 0
+            END
+          ), 0) AS valorEstimado
+        FROM (
+          SELECT
+            i.id_producto,
+            ${stockExpr} AS stock_total,
+            (
+              SELECT l2.precio_compra
+              FROM lotes l2
+              WHERE l2.id_producto = i.id_producto
+              ORDER BY l2.id_lote DESC
+              LIMIT 1
+            ) AS precio_compra
+          FROM inventario i
+        ) inv
+      `;
+
+      db.query(sqlKpis, (err, kpiRows) => {
+        if (err) {
+          console.error("❌ Error calculando KPIs inventario:", err);
+          return res.status(500).json({
+            success: false,
+            message: "Error calculando KPIs de inventario",
+            error: err.sqlMessage || err.message
+          });
+        }
+
+        const kpi = kpiRows[0] || {};
+
+        return res.json({
+          success: true,
+          page,
+          limit,
+          totalRows,
+          totalPages,
+          filters: {
+            q,
+            stock
+          },
+          kpis: {
+            totalProductos: Number(kpi.totalProductos || 0),
+            stockTotal: Number(kpi.stockTotal || 0),
+            productosNegativos: Number(kpi.productosNegativos || 0),
+            valorEstimado: Number(kpi.valorEstimado || 0)
+          },
+          items
+        });
+      });
+    });
   });
 });
-
 
 module.exports = router;
