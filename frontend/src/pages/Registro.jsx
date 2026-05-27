@@ -14,6 +14,7 @@ function Registro() {
     texto: "",
     tipo: "",
   });
+  const [verPassword, setVerPassword] = useState(false);
 
   const handleChange = (e) => {
     setForm({
@@ -98,14 +99,26 @@ function Registro() {
           <label className="app-label block mb-2">
             Contraseña
           </label>
-          <input
-            type="password"
-            name="password"
-            value={form.password}
-            onChange={handleChange}
-            placeholder="••••••••"
-            className="app-input"
-          />
+          <div className="password-field">
+            <input
+              type={verPassword ? "text" : "password"}
+              name="password"
+              value={form.password}
+              onChange={handleChange}
+              placeholder="••••••••"
+              className="app-input"
+              autoComplete="new-password"
+            />
+
+            <button
+              type="button"
+              onClick={() => setVerPassword((prev) => !prev)}
+              aria-label={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+              title={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+            >
+              {verPassword ? "🙈" : "👁️"}
+            </button>
+          </div>
         </div>
 
         <button type="submit" className="app-button mt-2">

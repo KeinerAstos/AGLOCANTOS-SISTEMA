@@ -100,7 +100,7 @@ function DashboardLayout() {
             <span>{usuario?.nombre || "Administrador"}</span>
 
             <button type="button" onClick={cerrarSesion}>
-              Salir
+              Cerrar sesión
             </button>
           </div>
         </header>
