@@ -121,8 +121,9 @@ function Login() {
               type="button"
               onClick={() => setVerPassword((prev) => !prev)}
               aria-label={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+              title={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
             >
-              {verPassword ? "Ocultar" : "Ver"}
+              {verPassword ? "🙈" : "👁️"}
             </button>
           </div>
         </div>
