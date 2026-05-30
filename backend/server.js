@@ -7,36 +7,42 @@ const authMiddleware = require('./middlewares/authMiddleware');
 
 const app = express();
 
+// ===============================
+// CORS
+// ===============================
 const allowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'https://str-app.azurewebsites.net',
+  'https://str-app-fnc5fmemfwc3dfca.mexicocentral-01.azurewebsites.net',
   ...String(process.env.CORS_ORIGINS || '')
     .split(',')
-    .map(origin => origin.trim().replace(/\/$/, ''))
-    .filter(Boolean)
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean),
 ];
 
 console.log('🌐 CORS permitidos:', allowedOrigins);
 
-app.use(cors({
-  origin: function (origin, callback) {
-    if (!origin) {
-      return callback(null, true);
-    }
+app.use(
+  cors({
+    origin: function (origin, callback) {
+      if (!origin) {
+        return callback(null, true);
+      }
 
-    const originNormalizado = origin.trim().replace(/\/$/, '');
+      const originNormalizado = origin.trim().replace(/\/$/, '');
 
-    if (allowedOrigins.includes(originNormalizado)) {
-      return callback(null, true);
-    }
+      if (allowedOrigins.includes(originNormalizado)) {
+        return callback(null, true);
+      }
 
-    return callback(new Error(`Origen no permitido por CORS: ${origin}`));
-  },
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  credentials: true
-}));
+      return callback(new Error(`Origen no permitido por CORS: ${origin}`));
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+  })
+);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -63,17 +69,57 @@ app.use('/facturas_fianza', authMiddleware, require('./routes/facturas_fianza'))
 app.use('/facturas_cancelar', authMiddleware, require('./routes/facturas_cancelar'));
 
 // ===============================
-// SERVIR FRONTEND REACT
+// SERVIR FRONTEND REACT / VITE
 // ===============================
 const frontendPath = path.join(__dirname, '..', 'frontend', 'dist');
+const assetsPath = path.join(frontendPath, 'assets');
 
+console.log('📁 Frontend path:', frontendPath);
+console.log('📁 Assets path:', assetsPath);
+
+// Servir assets generados por Vite:
+// /assets/index-xxxx.js
+// /assets/index-xxxx.css
+// /assets/imagenes, fuentes, etc.
+app.use(
+  '/assets',
+  express.static(assetsPath, {
+    fallthrough: false,
+    immutable: true,
+    maxAge: '1y',
+  })
+);
+
+// Servir archivos raíz del build:
+// index.html, favicon.svg, vite.svg, etc.
 app.use(express.static(frontendPath));
 
-// Fallback para React Router: /app, /app/ventas, /app/inventario, etc.
-app.get(/.*/, (req, res) => {
-  res.sendFile(path.join(frontendPath, 'index.html'));
+// Si un asset no existe, NO devolver index.html.
+// Esto evita el error MIME type text/html para CSS/JS.
+app.get(/^\/assets\/.*$/, (req, res) => {
+  return res.status(404).send('Asset no encontrado');
 });
 
-app.listen(process.env.PORT || 3000, () => {
-  console.log(`Servidor corriendo en puerto ${process.env.PORT || 3000}`);
+// Fallback SOLO para React Router:
+// /app
+// /app/ventas
+// /app/inventario
+// /app/reportes
+// etc.
+app.get(/.*/, (req, res) => {
+  res.sendFile(path.join(frontendPath, 'index.html'), (err) => {
+    if (err) {
+      console.error('❌ Error sirviendo React:', err);
+      return res.status(500).send('Error cargando frontend React');
+    }
+  });
+});
+
+// ===============================
+// INICIAR SERVIDOR
+// ===============================
+const PORT = process.env.PORT || 3000;
+
+app.listen(PORT, () => {
+  console.log(`Servidor corriendo en puerto ${PORT}`);
 });

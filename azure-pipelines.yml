@@ -8,6 +8,7 @@ variables:
   azureSubscription: 'str-app-connection-2'
   appName: 'str-app'
   packagePath: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
+  deployDir: '$(Build.ArtifactStagingDirectory)/deploy'
 
 steps:
 
@@ -46,43 +47,60 @@ steps:
   condition: succeededOrFailed()
 
 # ===============================
-# FRONTEND REACT
+# FRONTEND REACT / VITE
 # ===============================
 - script: |
     cd frontend
+    rm -rf dist
     npm install
-  displayName: 'Instalar dependencias frontend'
-
-- script: |
-    cd frontend
     npm run build
-  displayName: 'Compilar frontend React'
+
+    echo "Contenido frontend/dist:"
+    ls -la dist
+
+    echo "Contenido frontend/dist/assets:"
+    ls -la dist/assets
+  displayName: 'Instalar y compilar frontend React'
 
 # ===============================
-# LIMPIEZA
+# PREPARAR CARPETA LIMPIA DE DESPLIEGUE
 # ===============================
 - script: |
-    rm -f .env
-    rm -f backend/.env
-    rm -f frontend/.env
+    rm -rf "$(deployDir)"
+    mkdir -p "$(deployDir)"
 
-    rm -rf frontend/node_modules
-    rm -rf backend/node_modules
+    echo "Copiando backend..."
+    cp -R backend "$(deployDir)/backend"
 
-    rm -rf frontend/.git
-    rm -rf backend/.git
-  displayName: 'Limpiar archivos innecesarios'
+    echo "Copiando build de React..."
+    mkdir -p "$(deployDir)/frontend"
+    cp -R frontend/dist "$(deployDir)/frontend/dist"
+
+    echo "Eliminando archivos innecesarios..."
+    rm -rf "$(deployDir)/backend/node_modules"
+    rm -f "$(deployDir)/backend/.env"
+    rm -f "$(deployDir)/frontend/.env"
+    rm -f "$(deployDir)/.env"
+
+    echo "Validando estructura final..."
+    test -f "$(deployDir)/backend/server.js"
+    test -f "$(deployDir)/backend/package.json"
+    test -f "$(deployDir)/frontend/dist/index.html"
+    test -d "$(deployDir)/frontend/dist/assets"
+
+    echo "Contenido final del deploy:"
+    find "$(deployDir)" -maxdepth 4 -type f | head -120
+
+    echo "Assets React:"
+    ls -la "$(deployDir)/frontend/dist/assets"
+  displayName: 'Preparar carpeta limpia de despliegue'
 
 # ===============================
-# EMPAQUETAR TODO EL PROYECTO
-# Incluye:
-# - backend
-# - frontend/dist
-# - package.json si existe en raíz
+# EMPAQUETAR
 # ===============================
 - task: ArchiveFiles@2
   inputs:
-    rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
+    rootFolderOrFile: '$(deployDir)'
     includeRootFolder: false
     archiveType: 'zip'
     archiveFile: '$(packagePath)'
@@ -98,7 +116,7 @@ steps:
   displayName: 'Publicar artefacto en Azure DevOps'
 
 # ===============================
-# DESPLIEGUE
+# DESPLEGAR EN AZURE
 # ===============================
 - task: AzureWebApp@1
   inputs:
