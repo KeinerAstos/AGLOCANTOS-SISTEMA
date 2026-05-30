@@ -35,12 +35,12 @@ export async function apiFetch(path, options = {}) {
 export async function apiJson(path, options = {}) {
   const response = await apiFetch(path, options);
 
-  let data = null;
+  let data;
 
   try {
     data = await response.json();
   } catch {
-    data = null;
+    data = undefined;
   }
 
   if (!response.ok) {

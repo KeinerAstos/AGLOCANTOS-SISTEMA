@@ -15,7 +15,7 @@ function DashboardHome() {
           </h2>
           <p className="mt-2 max-w-3xl text-sm text-[var(--text-subtle)]">
             Vista rápida del comportamiento del negocio. Desde aquí puedes revisar
-            ventas, cartera, inventario y clientes sin entrar todavía al detalle.
+            el estado del inventario, alertas de stock, cartera y clientes.
           </p>
         </div>
 
@@ -24,10 +24,39 @@ function DashboardHome() {
         </button>
       </div>
 
-      <div className="mb-6 grid grid-cols-4 gap-4">
+      {/* SECCIÓN SUPERIOR MODIFICADA (Acorde a tu diseño de la imagen) */}
+      <div className="mb-6 grid grid-cols-2 gap-4">
+        {/* Aquí cambiamos Ventas por la descripción general del Inventario */}
+        <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_18px_40px_rgba(0,0,0,0.26)]">
+          <span className="font-mono-app text-[10px] uppercase tracking-[1.3px] text-[var(--text-muted)]">
+            Inventario General
+          </span>
+          <strong className="mt-3 block font-mono-app text-4xl font-bold text-[var(--text)]">
+            0 <span className="text-lg font-normal text-[var(--text-muted)]">productos</span>
+          </strong>
+          <small className="mt-2 block text-xs text-[var(--text-muted)]">
+            Total de artículos registrados en el sistema
+          </small>
+        </article>
+
+        <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_18px_40px_rgba(0,0,0,0.26)]">
+          <span className="font-mono-app text-[10px] uppercase tracking-[1.3px] text-[var(--text-muted)]">
+            Stock Crítico
+          </span>
+          <strong className="mt-3 block font-mono-app text-4xl font-bold text-[var(--red)]">
+            8
+          </strong>
+          <small className="mt-2 block text-xs text-[var(--text-muted)]">
+            Productos con bajo inventario que requieren reabastecimiento
+          </small>
+        </article>
+      </div>
+
+      {/* TARJETAS SECUNDARIAS (Ajustadas a 2 columnas para mantener balance) */}
+      <div className="mb-6 grid grid-cols-2 gap-4">
         <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_18px_40px_rgba(0,0,0,0.26)]">
           <span className="font-mono-app text-[10px] uppercase tracking-[1.3px] text-[var(--text-muted)]">
-            Ventas del día
+            Ventas del día (Historial)
           </span>
           <strong className="mt-3 block font-mono-app text-2xl text-[var(--text)]">
             {money(0)}
@@ -48,32 +77,9 @@ function DashboardHome() {
             Clientes con fianza activa
           </small>
         </article>
-
-        <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_18px_40px_rgba(0,0,0,0.26)]">
-          <span className="font-mono-app text-[10px] uppercase tracking-[1.3px] text-[var(--text-muted)]">
-            Productos registrados
-          </span>
-          <strong className="mt-3 block font-mono-app text-2xl text-[var(--text)]">
-            0
-          </strong>
-          <small className="mt-2 block text-xs text-[var(--text-muted)]">
-            Inventario general
-          </small>
-        </article>
-
-        <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_18px_40px_rgba(0,0,0,0.26)]">
-          <span className="font-mono-app text-[10px] uppercase tracking-[1.3px] text-[var(--text-muted)]">
-            Alertas de stock
-          </span>
-          <strong className="mt-3 block font-mono-app text-2xl text-[var(--red)]">
-            0
-          </strong>
-          <small className="mt-2 block text-xs text-[var(--text-muted)]">
-            Productos con bajo inventario
-          </small>
-        </article>
       </div>
 
+      {/* ACCESOS RÁPIDOS Y ESTADO OPERATIVO */}
       <div className="grid grid-cols-[1.1fr_0.9fr] gap-5">
         <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_22px_50px_rgba(0,0,0,0.32)]">
           <div className="border-b border-[var(--border)] px-6 py-5">

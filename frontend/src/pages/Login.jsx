@@ -2,6 +2,22 @@ import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { apiFetch } from "../api/client.js";
 
+function EyeIcon({ hidden }) {
+  return hidden ? (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 3l18 18" />
+      <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+      <path d="M9.9 4.2A10.7 10.7 0 0 1 12 4c5.2 0 8.7 4.5 9.8 6.3a3.2 3.2 0 0 1 0 3.4 18 18 0 0 1-2.2 2.8" />
+      <path d="M6.7 6.7a17.4 17.4 0 0 0-4.5 3.6 3.2 3.2 0 0 0 0 3.4C3.3 15.5 6.8 20 12 20a10.7 10.7 0 0 0 4.4-.9" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2.2 10.3a3.2 3.2 0 0 0 0 3.4C3.3 15.5 6.8 20 12 20s8.7-4.5 9.8-6.3a3.2 3.2 0 0 0 0-3.4C20.7 8.5 17.2 4 12 4s-8.7 4.5-9.8 6.3Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
 function Login() {
   const navigate = useNavigate();
 
@@ -63,30 +79,18 @@ function Login() {
   };
 
   return (
-    <section className="app-card relative w-full max-w-[440px] rounded-2xl px-10 py-12 overflow-hidden">
-      <div className="absolute top-0 left-10 right-10 h-[2px] bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent" />
+    <section className="auth-card app-card">
+      <div className="auth-card-glow" />
 
-      <div className="text-center mb-8">
-        <h1 className="font-brand text-[58px] tracking-[6px] leading-none bg-gradient-to-br from-[var(--accent)] via-[#ffd060] to-[var(--accent-dim)] bg-clip-text text-transparent drop-shadow-[0_0_20px_rgba(240,165,0,0.35)]">
-          sTr
-        </h1>
-
-        <p className="font-mono-app text-[11px] tracking-[3px] uppercase text-[var(--text-muted)] mt-1">
-          Sistema de Gestión de Inventario
-        </p>
+      <div className="auth-card-head">
+        <span className="auth-kicker">Acceso seguro</span>
+        <h2>Iniciar sesión</h2>
+        <p>Ingresa a STR para administrar ventas, inventario y reportes.</p>
       </div>
 
-      <div className="flex items-center gap-3 mb-6">
-        <div className="h-px flex-1 bg-[var(--border)]" />
-        <span className="font-mono-app text-[11px] tracking-[3px] uppercase text-[var(--accent)]">
-          Iniciar sesión
-        </span>
-        <div className="h-px flex-1 bg-[var(--border)]" />
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-[18px]">
-        <div>
-          <label className="app-label block mb-2">
+      <form onSubmit={handleSubmit} className="auth-form">
+        <div className="auth-field">
+          <label className="app-label">
             Correo electrónico
           </label>
 
@@ -101,8 +105,8 @@ function Login() {
           />
         </div>
 
-        <div>
-          <label className="app-label block mb-2">
+        <div className="auth-field">
+          <label className="app-label">
             Contraseña
           </label>
 
@@ -123,28 +127,25 @@ function Login() {
               aria-label={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
               title={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
             >
-              {verPassword ? "🙈" : "👁️"}
+              <EyeIcon hidden={verPassword} />
             </button>
           </div>
         </div>
 
-        <button type="submit" className="app-button mt-2" disabled={loading}>
+        <button type="submit" className="app-button auth-submit" disabled={loading}>
           {loading ? "Validando..." : "Entrar"}
         </button>
       </form>
 
       {mensaje && (
-        <p className="mt-4 rounded-[10px] border border-[rgba(224,82,82,0.25)] bg-[var(--red-bg)] px-4 py-3 font-mono-app text-[13px] text-[var(--red)]">
+        <p className="auth-message auth-message-error">
           {mensaje}
         </p>
       )}
 
-      <p className="text-center text-sm text-[var(--text-muted)] mt-6">
+      <p className="auth-link-text">
         ¿No tienes cuenta?{" "}
-        <Link
-          to="/registro"
-          className="font-semibold text-[var(--accent)] hover:underline"
-        >
+        <Link to="/registro" className="auth-inline-link">
           Crear cuenta
         </Link>
       </p>
