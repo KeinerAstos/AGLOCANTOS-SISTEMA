@@ -83,9 +83,9 @@ function Login() {
       <div className="auth-card-glow" />
 
       <div className="auth-card-head">
-        <span className="auth-kicker">Acceso seguro</span>
-        <h2>Iniciar sesión</h2>
-        <p>Ingresa a STR para administrar ventas, inventario y reportes.</p>
+        <span className="auth-kicker">Bienvenido</span>
+        <h2>Entrar a Trazo</h2>
+        <p>Ingresa para administrar ventas, inventario, despieces y reportes.</p>
       </div>
 
       <form onSubmit={handleSubmit} className="auth-form">
@@ -102,6 +102,7 @@ function Login() {
             placeholder="ejemplo@correo.com"
             className="app-input"
             autoComplete="email"
+            autoFocus
           />
         </div>
 

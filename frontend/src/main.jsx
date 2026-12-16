@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import './theme/theme.css'
 import './theme-light.css'
+import './theme/auth.css'
 import { aplicarTema, temaInicial } from './theme/theme.js'
 import App from './App.jsx'
 

@@ -6,7 +6,7 @@ export function temaInicial() {
     const guardado = localStorage.getItem(CLAVE);
     if (guardado === "light" || guardado === "dark") return guardado;
   } catch { /* sin almacenamiento */ }
-  return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  return "light";   // por defecto claro; el usuario puede cambiarlo y se recuerda
 }
 
 export function aplicarTema(tema) {
