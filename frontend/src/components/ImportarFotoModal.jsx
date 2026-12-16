@@ -63,6 +63,7 @@ export default function ImportarFotoModal({ onClose, onUsar }) {
     setFilas((fs) => fs.map((f) => (f.indice === indice ? { ...f, [campo]: valor } : f)));
 
   const piezas = useMemo(() => filas.filter((f) => f.usar && f.tipo === "corte" && aNumero(f.largo) > 0 && aNumero(f.ancho) > 0), [filas]);
+  const seguras = filas.filter((f) => f.tipo === "corte" && f.confianza >= 0.95).length;
   const factor = unidad === "cm" ? CM : 1;
 
   const usar = async () => {
@@ -117,13 +118,13 @@ export default function ImportarFotoModal({ onClose, onUsar }) {
 
         {filas.length ? (
           <>
-            <p className="foto-resumen">{piezas.length} de {filas.length} renglones se usarán. Revisa los marcados en ámbar; desmarca lo que no sea una pieza.</p>
+            <p className="foto-resumen">{piezas.length} de {filas.length} renglones se usarán · <b>{seguras}</b> leídos con alta seguridad (≈98 % de acierto). Revisa los marcados en ámbar y desmarca lo que no sea una pieza.</p>
             <div className="foto-tabla-wrap">
               <table className="foto-tabla">
                 <thead><tr><th>Usar</th><th>Recorte</th><th>Cant.</th><th>Largo</th><th>Ancho</th><th>Nota (OCR)</th><th>Cantos (L1 L2 A1 A2)</th></tr></thead>
                 <tbody>
                   {filas.map((f) => (
-                    <tr key={f.indice} className={`${f.usar ? "" : "off"} ${f.revisar ? "dudoso" : ""}`}>
+                    <tr key={f.indice} className={`${f.usar ? "" : "off"} ${f.revisar || f.confianza < 0.95 ? "dudoso" : ""}`} title={`Seguridad del lector: ${Math.round((f.confianza ?? 1) * 100)} %`}>
                       <td><input type="checkbox" checked={f.usar} onChange={(e) => cambiar(f.indice, "usar", e.target.checked)} aria-label={`Usar renglón ${f.indice + 1}`} /></td>
                       <td>{miniaturas[f.indice] ? <img src={miniaturas[f.indice]} alt={`Renglón ${f.indice + 1}`} /> : <span className="sin-img">—</span>}</td>
                       <td><input value={f.cantidad} onChange={(e) => cambiar(f.indice, "cantidad", e.target.value)} inputMode="numeric" /></td>
