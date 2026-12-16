@@ -2,7 +2,7 @@
 
 html { -webkit-text-size-adjust: 100%; }
 img, svg, video, canvas { max-width: 100%; }
-.menu-toggle, .nav-backdrop { display: none; }
+.menu-toggle, .nav-backdrop, .logout-mobile { display: none; }
 .page-content { min-width: 0; }
 :where(button, a, select, input, summary) { touch-action: manipulation; }
 
@@ -110,4 +110,23 @@ img, svg, video, canvas { max-width: 100%; }
   .plano-scroll { max-height: none; }
   .cut-board-shell { padding: 8px; }
   .cut-board-legend { flex-direction: column; gap: 4px; font-size: .7rem; }
+}
+
+@media (max-width: 1024px) {
+  .logout-mobile { display: block; width: 100%; margin-top: .8rem; padding: .7rem 1rem; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+}
+@media (max-width: 640px) { .topbar .user-badge { display: none; } }
+
+/* el optimizador: las tablas se desplazan dentro de su tarjeta, nunca ensanchan la página */
+.production-card, .production-page, .production-piece-table-wrap, .production-history-table-wrap, .pieces-step, [class^="production-"] { min-width: 0; }
+.production-piece-table-wrap, .production-history-table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.production-piece-table { min-width: 860px; }
+.production-history-table { min-width: 680px; }
+@media (max-width: 1024px) {
+  .page-content, .main-panel { max-width: 100vw; overflow-x: clip; }
+  .production-card { max-width: 100%; }
+}
+@media (max-width: 640px) {
+  .page-content .production-piece-table, .page-content .production-history-table { display: table; }
 }

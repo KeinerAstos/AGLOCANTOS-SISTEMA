@@ -308,6 +308,10 @@ function DashboardLayout() {
           <small>
             Sesión: {usuario?.nombre || usuario?.email || "Administrador"}
           </small>
+
+          <button type="button" className="logout-mobile" onClick={cerrarSesion}>
+            Cerrar sesión
+          </button>
         </div>
       </aside>
 

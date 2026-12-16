@@ -15,6 +15,9 @@ Trazo es el nombre del desarrollo que une dos cosas dentro de STR / Aglocantos:
 | Optimizador | `services/cutPlan.js` calcula la secuencia de cortes numerada, los retales aprovechables y verifica que la distribución sea **guillotina pura** (antes ~45 % de las láminas no se podían cortar con escuadradora). `cutOptimizer.js` prefiere siempre soluciones cortables. Plano nuevo con reglas, cortes numerados, retales y zoom (`components/PlanoLamina.jsx`; teclas **C**, **R**, **+ − 0**, **[ ]**). |
 | Lector | `components/ImportarFotoModal.jsx` + `backend/routes/lector_foto.js` (puente al microservicio). Botón "Importar desde foto" (**Alt+F**) en Producción → Optimizador. Las correcciones vuelven al lector para que aprenda. |
 
+| Diseño adaptable | `src/theme/responsive.css` (se carga al final y manda sobre los demás CSS): teléfono (≤640 px), tableta (≤1024 px) y portátil pequeño (≤1280 px). Menú lateral en cajón con botón de hamburguesa, barra superior compacta, rejillas a una columna, tablas con desplazamiento interno, ventanas modales a pantalla completa en teléfono, objetivos táctiles de 44 px y campos de 16 px (sin zoom en iOS). Probado a 390, 820 y 1280 px de ancho. |
+| Acceso | Login y registro nuevos (`layout/AuthLayout.jsx`, `theme/auth.css`): cálidos y claros. El tema por defecto es claro. |
+
 ## Puesta en marcha local
 
 ```
