@@ -1,0 +1,113 @@
+/* Trazo · diseño adaptable: teléfono (≤640), tableta (≤1024) y portátil pequeño (≤1280). Se carga al final y manda sobre los demás CSS. */
+
+html { -webkit-text-size-adjust: 100%; }
+img, svg, video, canvas { max-width: 100%; }
+.menu-toggle, .nav-backdrop { display: none; }
+.page-content { min-width: 0; }
+:where(button, a, select, input, summary) { touch-action: manipulation; }
+
+/* ---------- portátil pequeño ---------- */
+@media (max-width: 1280px) {
+  .sidebar { width: 244px; padding: 18px; }
+  .topbar { padding: 14px 22px; min-height: 76px; }
+  .page-content { padding: 22px; }
+}
+
+/* ---------- tableta y teléfono: menú en cajón ---------- */
+@media (max-width: 1024px) {
+  .app-layout { display: block; }
+  .main-panel { min-height: 100vh; min-height: 100dvh; }
+  .sidebar { position: fixed !important; top: 0; left: 0; bottom: 0; height: 100vh !important; height: 100dvh !important; width: min(310px, 86vw);
+    z-index: 1000; transform: translateX(-105%); transition: transform .24s ease; overflow-y: auto; box-shadow: none; background: var(--surface); }
+  .nav-open .sidebar { transform: translateX(0); box-shadow: 0 0 60px rgba(0, 0, 0, .45); }
+  .nav-backdrop { display: block; position: fixed; inset: 0; z-index: 999; background: rgba(10, 14, 20, .5); backdrop-filter: blur(2px);
+    opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+  .nav-open .nav-backdrop { opacity: 1; pointer-events: auto; }
+  .menu-toggle { display: inline-flex; flex-direction: column; justify-content: center; gap: 5px; flex: none; width: 46px; height: 46px; padding: 0 12px;
+    border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); cursor: pointer; }
+  .menu-toggle span { display: block; height: 2px; border-radius: 2px; background: var(--text); }
+  .topbar { gap: 12px; flex-wrap: wrap; justify-content: flex-start; padding: 10px 16px; min-height: 64px; }
+  .topbar-title { flex: 1 1 140px; min-width: 0; }
+  .topbar h1 { font-size: 1.15rem; margin: 0; }
+  .topbar p { display: none; }
+  .topbar-actions { flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  .page-content { padding: 16px; }
+}
+
+/* ---------- teléfono ---------- */
+@media (max-width: 640px) {
+  .topbar { padding: 8px 12px; }
+  .topbar-actions { width: 100%; justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+  .topbar-actions > * { flex: none; }
+  .kbd-trigger .kbd { display: none; }
+  .theme-toggle span:last-child { display: none; }
+  .user-badge { padding: 6px 10px; }
+  .page-content { padding: 12px; }
+
+  /* objetivos táctiles cómodos y sin zoom automático en iOS */
+  button, .app-button, select, summary, .sidebar a { min-height: 44px; }
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; min-height: 44px; }
+  h1 { font-size: 1.35rem; } h2 { font-size: 1.2rem; } h3 { font-size: 1.05rem; }
+
+  /* rejillas a una columna */
+  .page-content :is([class*="-grid"], [class*="grid-"], [class*="stats"], [class*="cards"], [class*="kpi"], .summary-grid, .form-grid):not(.cut-board):not(.plano-capa) {
+    grid-template-columns: 1fr !important; }
+  .page-content :is(.production-form-actions, .production-piece-actions, .page-actions, .form-actions) { flex-wrap: wrap; }
+  .page-content :is(.production-form-actions, .production-piece-actions) > * { flex: 1 1 140px; }
+
+  /* tablas: desplazamiento horizontal en lugar de romper el diseño */
+  .page-content table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .page-content table :is(th, td) { white-space: nowrap; }
+
+  /* ventanas modales a pantalla completa */
+  .foto-modal, .palette, .production-paste-modal, [class*="modal"] > section, [class*="modal"] > .modal { width: 100vw !important; max-width: 100vw !important;
+    max-height: 100dvh !important; height: auto; border-radius: 0 !important; margin: 0 !important; }
+  .palette-overlay { padding-top: 0; align-items: stretch; }
+  .palette { max-height: 100dvh; }
+  .foto-controles { gap: .5rem; } .foto-controles > * { flex: 1 1 130px; }
+  .foto-tabla-wrap { max-height: 52vh; }
+  .shortcuts-grid { grid-template-columns: 1fr; }
+  .plano-barra { gap: .35rem; } .plano-zoom { margin-left: 0; }
+  .auth-tema { top: .5rem; right: .6rem; }
+}
+
+/* ---------- orientación horizontal baja (teléfono acostado / pantallas de poca altura) ---------- */
+@media (max-height: 520px) and (orientation: landscape) {
+  .topbar { min-height: 48px; padding: 6px 12px; }
+  .sidebar { padding: 12px; }
+}
+
+/* ---------- movimiento reducido ---------- */
+@media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+
+/* ---------- barra superior compacta (teléfono y tableta) ---------- */
+@media (max-width: 1024px) {
+  .topbar { flex-direction: row !important; align-items: center !important; }
+  .topbar-actions { flex-direction: row !important; align-items: center !important; width: auto; }
+  .warehouse-operational { min-width: 0 !important; padding: 4px 8px !important; gap: 6px !important; }
+  .warehouse-operational-copy { min-width: 0 !important; }
+  .warehouse-operational-copy strong { max-width: 90px !important; }
+  .warehouse-operational select { min-height: 36px !important; max-width: 150px; }
+  .user-badge, .user-badge-action { flex-direction: row !important; padding: 4px 10px !important; gap: 8px !important; border-radius: 999px; }
+  .theme-toggle, .kbd-trigger { padding: .4rem .65rem; min-height: 40px; }
+}
+@media (max-width: 640px) {
+  .topbar-title { flex: 1 1 0; }
+  .topbar h1 { font-size: 1.05rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-actions { flex: 1 0 100%; order: 3; gap: 6px; }
+  .warehouse-operational-copy span, .warehouse-operational-error { display: none !important; }
+  .warehouse-operational-copy { display: none !important; }
+  .warehouse-operational select { max-width: 120px; }
+  .user-badge > span { display: none; }                         /* solo el botón "Cerrar sesión" */
+  .user-badge button { padding: .35rem .7rem; font-size: .8rem; min-height: 36px; }
+  .kbd-trigger { display: none; }                               /* en el teléfono no hay teclado físico */
+}
+
+@media (max-width: 640px) {
+  .plano-marco { min-width: 0; padding: 18px 0 0 30px; }
+  .regla-x { left: 30px; } .regla-y { width: 28px; }
+  .regla { font-size: .55rem; }
+  .plano-scroll { max-height: none; }
+  .cut-board-shell { padding: 8px; }
+  .cut-board-legend { flex-direction: column; gap: 4px; font-size: .7rem; }
+}

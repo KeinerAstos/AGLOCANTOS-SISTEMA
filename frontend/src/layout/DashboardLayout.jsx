@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import BodegaOperativaSelector from "../components/BodegaOperativaSelector.jsx";
 import Logo from "../components/Logo.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
@@ -6,6 +7,17 @@ import AtajosTeclado from "../components/AtajosTeclado.jsx";
 
 function DashboardLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [menuAbierto, setMenuAbierto] = useState(false);
+
+  // en pantallas pequeñas el menú es un cajón: se cierra al navegar o con Esc
+  useEffect(() => { setMenuAbierto(false); }, [location.pathname]);
+  useEffect(() => {
+    if (!menuAbierto) return undefined;
+    const alTeclear = (e) => { if (e.key === "Escape") setMenuAbierto(false); };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [menuAbierto]);
 
   const usuarioGuardado = localStorage.getItem("usuario");
   const usuario = usuarioGuardado ? JSON.parse(usuarioGuardado) : null;
@@ -18,8 +30,9 @@ function DashboardLayout() {
   };
 
   return (
-    <div className="app-layout">
-      <aside className="sidebar">
+    <div className={`app-layout${menuAbierto ? " nav-open" : ""}`}>
+      <div className="nav-backdrop" onClick={() => setMenuAbierto(false)} aria-hidden="true" />
+      <aside className="sidebar" id="menu-lateral" aria-label="Menú principal">
         <div className="brand">
           <Logo subtitulo="Aglocantos · STR" />
         </div>
@@ -300,7 +313,11 @@ function DashboardLayout() {
 
       <main className="main-panel">
         <header className="topbar">
-          <div>
+          <button type="button" className="menu-toggle" aria-controls="menu-lateral" aria-expanded={menuAbierto}
+                  aria-label="Abrir menú" onClick={() => setMenuAbierto((v) => !v)}>
+            <span /><span /><span />
+          </button>
+          <div className="topbar-title">
             <h1>Panel administrativo</h1>
             <p>Gestión de ventas, inventario, clientes, cartera y reportes</p>
           </div>
