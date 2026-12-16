@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+
+import { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../api/client.js";
-import API_URL from "../api/api.js";
+import DespieceSketchCut from "../components/DespieceSketchCut.jsx";
+import { descargarPdfAutenticado } from "../utils/descargarPdfAutenticado.js";
 
 function VentasDiarias() {
   const [tipoVenta, setTipoVenta] = useState("rapida");
@@ -46,6 +48,14 @@ function VentasDiarias() {
   const [clientesFactura, setClientesFactura] = useState([]);
   const [productosFactura, setProductosFactura] = useState([]);
 
+  const ventaRapidaRef = useRef(null);
+  const facturaCabeceraRef = useRef(null);
+  const facturaGridRef = useRef(null);
+  const despieceFacturaRef = useRef(null);
+
+  const [resultadoRapidoActivo, setResultadoRapidoActivo] = useState(-1);
+  const [clienteActivoIndex, setClienteActivoIndex] = useState(-1);
+
   const [loading, setLoading] = useState(false);
   const [loadingFactura, setLoadingFactura] = useState(false);
   const [toast, setToast] = useState(null);
@@ -61,10 +71,15 @@ function VentasDiarias() {
     }, 3200);
   };
 
-  const fechaActual = () => {
-    const hoy = new Date();
-    return hoy.toISOString().split("T")[0];
+  const formatearFechaLocal = (fecha = new Date()) => {
+    const anio = fecha.getFullYear();
+    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+    const dia = String(fecha.getDate()).padStart(2, "0");
+
+    return `${anio}-${mes}-${dia}`;
   };
+
+  const fechaActual = () => formatearFechaLocal(new Date());
 
   const money = (value) =>
     Number(value || 0).toLocaleString("es-CO", {
@@ -87,6 +102,261 @@ function VentasDiarias() {
     }
   };
 
+  const enfocarElemento = (selector, seleccionarTexto = true) => {
+    requestAnimationFrame(() => {
+      const elemento = document.querySelector(selector);
+
+      if (!elemento || typeof elemento.focus !== "function") return;
+
+      elemento.focus();
+
+      if (
+        seleccionarTexto &&
+        elemento.tagName === "INPUT" &&
+        elemento.type !== "date" &&
+        typeof elemento.select === "function"
+      ) {
+        elemento.select();
+      }
+    });
+  };
+
+  const moverEnColeccion = (event, elementos, indiceActual) => {
+    const teclas = ["Enter", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"];
+
+    if (!teclas.includes(event.key)) return false;
+
+    const controles = Array.from(elementos || []).filter(
+      (elemento) => !elemento.disabled && elemento.offsetParent !== null
+    );
+
+    if (controles.length === 0) return false;
+
+    let siguienteIndice = indiceActual;
+
+    if (event.key === "Enter" || event.key === "ArrowRight") {
+      siguienteIndice = Math.min(indiceActual + 1, controles.length - 1);
+    } else if (event.key === "ArrowLeft") {
+      siguienteIndice = Math.max(indiceActual - 1, 0);
+    } else if (event.key === "ArrowDown") {
+      siguienteIndice = Math.min(indiceActual + 1, controles.length - 1);
+    } else if (event.key === "ArrowUp") {
+      siguienteIndice = Math.max(indiceActual - 1, 0);
+    }
+
+    if (siguienteIndice === indiceActual) return false;
+
+    event.preventDefault();
+    controles[siguienteIndice]?.focus();
+
+    if (
+      controles[siguienteIndice]?.tagName === "INPUT" &&
+      controles[siguienteIndice]?.type !== "date" &&
+      typeof controles[siguienteIndice]?.select === "function"
+    ) {
+      controles[siguienteIndice].select();
+    }
+
+    return true;
+  };
+
+  const manejarTecladoCabeceraFactura = (event) => {
+    if (clientesFactura.length > 0 && event.currentTarget.dataset.campo === "cliente") {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setClienteActivoIndex((actual) =>
+          Math.min(actual + 1, clientesFactura.length - 1)
+        );
+        return;
+      }
+
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setClienteActivoIndex((actual) => Math.max(actual - 1, 0));
+        return;
+      }
+
+      if (event.key === "Enter") {
+        event.preventDefault();
+        const indice = clienteActivoIndex >= 0 ? clienteActivoIndex : 0;
+        seleccionarClienteFactura(clientesFactura[indice]);
+        return;
+      }
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setClientesFactura([]);
+        setClienteActivoIndex(-1);
+        return;
+      }
+    }
+
+    const controles = facturaCabeceraRef.current?.querySelectorAll(
+      "[data-factura-cabecera]"
+    );
+    const indice = Array.from(controles || []).indexOf(event.currentTarget);
+
+    if (indice >= 0) {
+      const movio = moverEnColeccion(event, controles, indice);
+
+      if (
+        !movio &&
+        event.key === "Enter" &&
+        event.currentTarget.dataset.campo === "cliente"
+      ) {
+        event.preventDefault();
+
+        if (productosFactura.length === 0) {
+          agregarProductoFactura();
+        } else {
+          enfocarElemento(
+            `[data-grid-row="0"][data-grid-col="0"]`
+          );
+        }
+      }
+    }
+  };
+
+  const manejarTecladoGridFactura = (event, item, rowIndex, colIndex) => {
+    if (colIndex === 0 && item.resultados.length > 0) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        actualizarProductoFactura(item.rowId, {
+          resultadoActivo: Math.min(
+            Number(item.resultadoActivo ?? -1) + 1,
+            item.resultados.length - 1
+          ),
+        });
+        return;
+      }
+
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        actualizarProductoFactura(item.rowId, {
+          resultadoActivo: Math.max(
+            Number(item.resultadoActivo ?? 0) - 1,
+            0
+          ),
+        });
+        return;
+      }
+
+      if (event.key === "Enter") {
+        event.preventDefault();
+        const indice =
+          Number(item.resultadoActivo) >= 0
+            ? Number(item.resultadoActivo)
+            : 0;
+        seleccionarProductoFactura(item.rowId, item.resultados[indice]);
+        return;
+      }
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        actualizarProductoFactura(item.rowId, {
+          resultados: [],
+          resultadoActivo: -1,
+        });
+        return;
+      }
+    }
+
+    const teclas = ["Enter", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"];
+
+    if (!teclas.includes(event.key)) return;
+
+    let siguienteFila = rowIndex;
+    let siguienteColumna = colIndex;
+
+    if (event.key === "Enter" || event.key === "ArrowRight") {
+      siguienteColumna += 1;
+
+      if (siguienteColumna > 3) {
+        siguienteColumna = 0;
+        siguienteFila += 1;
+      }
+    } else if (event.key === "ArrowLeft") {
+      siguienteColumna -= 1;
+
+      if (siguienteColumna < 0) {
+        siguienteColumna = 3;
+        siguienteFila -= 1;
+      }
+    } else if (event.key === "ArrowDown") {
+      siguienteFila += 1;
+    } else if (event.key === "ArrowUp") {
+      siguienteFila -= 1;
+    }
+
+    if (siguienteFila < 0) return;
+
+    if (siguienteFila >= productosFactura.length) {
+      if (event.key === "Enter" || event.key === "ArrowRight") {
+        event.preventDefault();
+        agregarProductoFactura();
+      }
+      return;
+    }
+
+    const selector = `[data-grid-row="${siguienteFila}"][data-grid-col="${siguienteColumna}"]`;
+    const siguiente = facturaGridRef.current?.querySelector(selector);
+
+    if (!siguiente || siguiente.disabled) return;
+
+    event.preventDefault();
+    siguiente.focus();
+
+    if (
+      siguiente.tagName === "INPUT" &&
+      siguiente.type !== "date" &&
+      typeof siguiente.select === "function"
+    ) {
+      siguiente.select();
+    }
+  };
+
+  const manejarTecladoVentaRapida = (event) => {
+    if (resultados.length > 0 && event.currentTarget.dataset.rapida === "producto") {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setResultadoRapidoActivo((actual) =>
+          Math.min(actual + 1, resultados.length - 1)
+        );
+        return;
+      }
+
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setResultadoRapidoActivo((actual) => Math.max(actual - 1, 0));
+        return;
+      }
+
+      if (event.key === "Enter") {
+        event.preventDefault();
+        const indice =
+          resultadoRapidoActivo >= 0 ? resultadoRapidoActivo : 0;
+        seleccionarProducto(resultados[indice]);
+        return;
+      }
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setResultados([]);
+        setResultadoRapidoActivo(-1);
+        return;
+      }
+    }
+
+    const controles = ventaRapidaRef.current?.querySelectorAll(
+      "[data-rapida]"
+    );
+    const indice = Array.from(controles || []).indexOf(event.currentTarget);
+
+    if (indice >= 0) {
+      moverEnColeccion(event, controles, indice);
+    }
+  };
+
   useEffect(() => {
     const hoy = fechaActual();
 
@@ -105,7 +375,7 @@ function VentasDiarias() {
     if (!fecha) return "Sin fecha";
 
     if (fecha instanceof Date) {
-      return fecha.toISOString().split("T")[0];
+      return formatearFechaLocal(fecha);
     }
 
     return String(fecha).split("T")[0];
@@ -265,6 +535,7 @@ function VentasDiarias() {
   // ===============================
   const buscarProductos = async (valor) => {
     setBusqueda(valor);
+    setResultadoRapidoActivo(-1);
     setProductoSeleccionado(null);
     setLoteSeleccionado(null);
     setLotes([]);
@@ -287,6 +558,7 @@ function VentasDiarias() {
       }
 
       setResultados(data);
+      setResultadoRapidoActivo(data.length > 0 ? 0 : -1);
     } catch (error) {
       console.error("Error buscando productos:", error);
       setResultados([]);
@@ -316,11 +588,22 @@ function VentasDiarias() {
       }
 
       if (!Array.isArray(data) || data.length === 0) {
-        mostrarToast("Este producto no tiene lotes disponibles", "info");
+        mostrarToast("Este producto no tiene lotes registrados", "info");
         return;
       }
 
       setLotes(data);
+
+      if (data.length === 1) {
+        setLoteSeleccionado(data[0]);
+        mostrarToast(
+          `Lote ${data[0].id_lote} asignado automáticamente`,
+          "info"
+        );
+        enfocarElemento('[data-rapida="cantidad"]');
+      } else {
+        setLoteSeleccionado(null);
+      }
     } catch (error) {
       console.error("Error cargando lotes:", error);
       mostrarToast("No se pudieron cargar los lotes", "err");
@@ -540,6 +823,7 @@ function VentasDiarias() {
   // VENTA FACTURADA
   // ===============================
   const limpiarFactura = () => {
+    despieceFacturaRef.current?.reset();
     setFacturaIdGuardada(null);
     setClientesFactura([]);
     setProductosFactura([]);
@@ -564,6 +848,7 @@ function VentasDiarias() {
   };
 
   const buscarClientesFactura = async (valor) => {
+    setClienteActivoIndex(-1);
     setFacturaForm((prev) => ({
       ...prev,
       searchCliente: valor,
@@ -592,12 +877,12 @@ function VentasDiarias() {
       }
 
       setClientesFactura(data);
+      setClienteActivoIndex(data.length > 0 ? 0 : -1);
     } catch (error) {
       console.error("Error buscando clientes:", error);
       setClientesFactura([]);
     }
   };
-
   const seleccionarClienteFactura = (cliente) => {
     setFacturaForm((prev) => ({
       ...prev,
@@ -608,6 +893,13 @@ function VentasDiarias() {
     }));
 
     setClientesFactura([]);
+    setClienteActivoIndex(-1);
+
+    if (productosFactura.length === 0) {
+      agregarProductoFactura();
+    } else {
+      enfocarElemento('[data-grid-row="0"][data-grid-col="0"]');
+    }
   };
 
   const agregarProductoFactura = () => {
@@ -615,12 +907,12 @@ function VentasDiarias() {
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random()}`;
 
-    setProductosFactura((prev) => [
-      ...prev,
-      {
+    setProductosFactura((prev) => {
+      const nuevaFila = {
         rowId: id,
         busqueda: "",
         resultados: [],
+        resultadoActivo: -1,
         id_producto: "",
         nombre: "",
         lotes: [],
@@ -628,8 +920,18 @@ function VentasDiarias() {
         cantidad: "",
         precio_venta: "",
         loteSeleccionado: null,
-      },
-    ]);
+      };
+
+      const siguienteIndice = prev.length;
+
+      setTimeout(() => {
+        enfocarElemento(
+          `[data-grid-row="${siguienteIndice}"][data-grid-col="0"]`
+        );
+      }, 0);
+
+      return [...prev, nuevaFila];
+    });
   };
 
   const quitarProductoFactura = (rowId) => {
@@ -653,6 +955,7 @@ function VentasDiarias() {
     actualizarProductoFactura(rowId, {
       busqueda: valor,
       resultados: [],
+      resultadoActivo: -1,
       id_producto: "",
       nombre: "",
       lotes: [],
@@ -682,6 +985,7 @@ function VentasDiarias() {
 
       actualizarProductoFactura(rowId, {
         resultados: data,
+        resultadoActivo: data.length > 0 ? 0 : -1,
       });
     } catch (error) {
       console.error("Error buscando producto para factura:", error);
@@ -697,6 +1001,7 @@ function VentasDiarias() {
       nombre: producto.nombre || "",
       id_producto: producto.id_producto || "",
       resultados: [],
+      resultadoActivo: -1,
       lotes: [],
       id_lote: "",
       loteSeleccionado: null,
@@ -719,12 +1024,38 @@ function VentasDiarias() {
         return;
       }
 
-      actualizarProductoFactura(rowId, {
-        lotes: data,
-      });
+      const lotesDisponibles = data;
 
-      if (data.length === 0) {
-        mostrarToast("Este producto no tiene lotes disponibles", "info");
+      if (lotesDisponibles.length === 1) {
+        actualizarProductoFactura(rowId, {
+          lotes: lotesDisponibles,
+          id_lote: String(lotesDisponibles[0].id_lote),
+          loteSeleccionado: lotesDisponibles[0],
+        });
+
+        mostrarToast(
+          `Lote ${lotesDisponibles[0].id_lote} asignado automáticamente`,
+          "info"
+        );
+
+        enfocarElemento(
+          `[data-row-id="${rowId}"][data-grid-col="2"]`
+        );
+      } else {
+        actualizarProductoFactura(rowId, {
+          lotes: lotesDisponibles,
+          id_lote: "",
+          loteSeleccionado: null,
+        });
+
+        if (lotesDisponibles.length === 0) {
+          mostrarToast("Este producto no tiene lotes registrados", "info");
+        } else {
+          enfocarElemento(
+            `[data-row-id="${rowId}"][data-grid-col="1"]`,
+            false
+          );
+        }
       }
     } catch (error) {
       console.error("Error cargando lotes factura:", error);
@@ -733,21 +1064,30 @@ function VentasDiarias() {
   };
 
   const seleccionarLoteFactura = (rowId, idLote) => {
+    const itemActual = productosFactura.find((item) => item.rowId === rowId);
+    const loteSeleccionado = itemActual?.lotes?.find(
+      (lote) => String(lote.id_lote) === String(idLote)
+    );
+
     setProductosFactura((prev) =>
       prev.map((item) => {
         if (item.rowId !== rowId) return item;
 
-        const lote = item.lotes.find(
-          (l) => String(l.id_lote) === String(idLote)
-        );
-
         return {
           ...item,
           id_lote: idLote,
-          loteSeleccionado: lote || null,
+          loteSeleccionado: loteSeleccionado || null,
         };
       })
     );
+
+    const saldo = Number(loteSeleccionado?.cantidad_actual || 0);
+    if (loteSeleccionado && saldo <= 0) {
+      mostrarToast(
+        `Lote ${loteSeleccionado.id_lote} con saldo ${number(saldo)}. La factura se puede registrar y el inventario continuara en negativo.`,
+        "info"
+      );
+    }
   };
 
   const totalFactura = useMemo(() => {
@@ -867,7 +1207,21 @@ function VentasDiarias() {
       }
 
       if (data?.ok || data?.success) {
-        setFacturaIdGuardada(data.id_factura || payload.id_factura);
+        const idFacturaFinal = data.id_factura || payload.id_factura;
+        setFacturaIdGuardada(idFacturaFinal);
+
+        if (despieceFacturaRef.current?.tienePendiente()) {
+          try {
+            await despieceFacturaRef.current.guardar(idFacturaFinal);
+          } catch (despieceError) {
+            mostrarToast(
+              `La factura #${idFacturaFinal} quedó guardada, pero el despiece no: ${despieceError.message}`,
+              "err"
+            );
+            return;
+          }
+        }
+
         mostrarToast(
           data.message || "Venta facturada registrada correctamente",
           "ok"
@@ -895,18 +1249,107 @@ function VentasDiarias() {
     }
   };
 
-  const imprimirFactura = () => {
-    const idParaImprimir = facturaIdGuardada || facturaForm.id_factura;
+  const resolverIdDespieceFactura = async (idFactura) => {
+    const guardado = despieceFacturaRef.current?.obtenerGuardado?.();
+    const idGuardado = Number(guardado?.id_despiece || 0);
 
-    if (!idParaImprimir) {
+    if (idGuardado) {
+      return idGuardado;
+    }
+
+    const response = await apiFetch(
+      `/despieces/documento/FACTURA_VENTA/${encodeURIComponent(idFactura)}`
+    );
+
+    if (response.status === 404) {
+      return 0;
+    }
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      throw new Error(
+        data?.message ||
+        data?.error ||
+        "No se pudo consultar el despiece asociado a la factura"
+      );
+    }
+
+    return Number(data?.despiece?.id_despiece || 0);
+  };
+
+  const descargarFactura = async () => {
+    const idParaDescargar = Number(
+      facturaIdGuardada || facturaForm.id_factura || 0
+    );
+
+    if (!idParaDescargar) {
       mostrarToast("Primero ingresa o guarda una factura", "err");
       return;
     }
 
-    window.open(
-      `${API_URL}/facturas_cancelar/pdf/${idParaImprimir}`,
-      "_blank"
+    try {
+      const idDespiece = await resolverIdDespieceFactura(idParaDescargar);
+      const ruta = idDespiece
+        ? `/despieces/${idDespiece}/pdf/cliente`
+        : `/facturas_cancelar/pdf/${encodeURIComponent(idParaDescargar)}`;
+
+      await descargarPdfAutenticado({
+        ruta,
+        nombreArchivo: idDespiece
+          ? `factura_${idParaDescargar}_con_piezas.pdf`
+          : `factura_${idParaDescargar}.pdf`,
+      });
+
+      mostrarToast(
+        idDespiece
+          ? "Factura con lista de piezas descargada"
+          : "Factura descargada. Esta factura todavía no tiene despiece asociado.",
+        "ok"
+      );
+    } catch (error) {
+      console.error("Error descargando factura:", error);
+      mostrarToast(
+        error.message || "No se pudo descargar la factura",
+        "err"
+      );
+    }
+  };
+
+  const descargarOrdenCorte = async () => {
+    const idParaDescargar = Number(
+      facturaIdGuardada || facturaForm.id_factura || 0
     );
+
+    if (!idParaDescargar) {
+      mostrarToast("Primero ingresa o guarda una factura", "err");
+      return;
+    }
+
+    try {
+      const idDespiece = await resolverIdDespieceFactura(idParaDescargar);
+
+      if (!idDespiece) {
+        mostrarToast(
+          "La factura todavía no tiene un despiece guardado. Adjunta el PDF y guarda la venta.",
+          "err"
+        );
+        return;
+      }
+
+      await descargarPdfAutenticado({
+        ruta: `/despieces/${idDespiece}/pdf/produccion`,
+        nombreArchivo: `orden_corte_factura_${idParaDescargar}.pdf`,
+      });
+
+      mostrarToast("Despiece para producción descargado", "ok");
+    } catch (error) {
+      console.error("Error descargando orden de corte:", error);
+      mostrarToast(
+        error.message || "No se pudo descargar el despiece de corte",
+        "err"
+      );
+    }
   };
 
   // ===============================
@@ -962,7 +1405,7 @@ function VentasDiarias() {
               </div>
             </div>
 
-            <form className="ventas-form-body" onSubmit={registrarVenta}>
+            <form ref={ventaRapidaRef} className="ventas-form-body" onSubmit={registrarVenta}>
               <div className="ventas-form-grid">
                 <div className="ventas-form-group ventas-span-2 ventas-search-wrap">
                   <label>Buscar producto</label>
@@ -972,13 +1415,21 @@ function VentasDiarias() {
                     onChange={(e) => buscarProductos(e.target.value)}
                     placeholder="Escribe el nombre del producto..."
                     autoComplete="off"
+                    data-rapida="producto"
+                    onKeyDown={manejarTecladoVentaRapida}
                   />
 
                   {resultados.length > 0 && (
                     <ul className="ventas-results">
-                      {resultados.map((producto) => (
+                      {resultados.map((producto, index) => (
                         <li
                           key={producto.id_producto}
+                          className={
+                            index === resultadoRapidoActivo
+                              ? "is-keyboard-active"
+                              : ""
+                          }
+                          onMouseEnter={() => setResultadoRapidoActivo(index)}
                           onClick={() => seleccionarProducto(producto)}
                         >
                           {producto.nombre}
@@ -997,7 +1448,11 @@ function VentasDiarias() {
 
                 {lotes.length > 0 && (
                   <div className="ventas-lotes-section ventas-span-2">
-                    <div className="ventas-lotes-label">Selecciona el lote</div>
+                    <div className="ventas-lotes-label">
+                      {lotes.length === 1
+                        ? "Lote asignado automáticamente"
+                        : "Selecciona el lote"}
+                    </div>
 
                     <div className="ventas-lote-grid">
                       {lotes.map((lote) => {
@@ -1033,6 +1488,12 @@ function VentasDiarias() {
                               {esDeuda ? "Deuda" : "Stock"} · Entrada:{" "}
                               {formatearFechaLote(lote.fecha_ingreso)}
                             </div>
+
+                            <span className="investment-owner-badge">
+                              {lote.propietario_tipo === "INVERSIONISTA"
+                                ? `Propiedad: ${lote.propietario_nombre} · ${lote.inversion_codigo || "Inversion"}`
+                                : "Propiedad: Empresa"}
+                            </span>
                           </button>
                         );
                       })}
@@ -1049,6 +1510,8 @@ function VentasDiarias() {
                     onChange={handleChange}
                     step="0.01"
                     placeholder="0"
+                    data-rapida="cantidad"
+                    onKeyDown={manejarTecladoVentaRapida}
                   />
                 </div>
 
@@ -1061,6 +1524,8 @@ function VentasDiarias() {
                     onChange={handleChange}
                     step="0.01"
                     placeholder="$0"
+                    data-rapida="precio"
+                    onKeyDown={manejarTecladoVentaRapida}
                   />
                 </div>
 
@@ -1071,6 +1536,8 @@ function VentasDiarias() {
                     name="fecha_venta"
                     value={form.fecha_venta}
                     onChange={handleChange}
+                    data-rapida="fecha"
+                    onKeyDown={manejarTecladoVentaRapida}
                   />
                 </div>
 
@@ -1099,7 +1566,7 @@ function VentasDiarias() {
             </div>
 
             <div className="ventas-form-body">
-              <div className="ventas-factura-datos">
+              <div ref={facturaCabeceraRef} className="ventas-factura-datos">
                 <div className="ventas-form-group">
                   <label>Número de factura</label>
                   <input
@@ -1108,6 +1575,9 @@ function VentasDiarias() {
                     value={facturaForm.id_factura}
                     onChange={handleFacturaForm}
                     placeholder="Ej: 10025"
+                    data-factura-cabecera
+                    data-campo="factura"
+                    onKeyDown={manejarTecladoCabeceraFactura}
                   />
                 </div>
 
@@ -1118,6 +1588,9 @@ function VentasDiarias() {
                     name="fecha_cancelacion"
                     value={facturaForm.fecha_cancelacion}
                     onChange={handleFacturaForm}
+                    data-factura-cabecera
+                    data-campo="fecha"
+                    onKeyDown={manejarTecladoCabeceraFactura}
                   />
                 </div>
 
@@ -1129,13 +1602,22 @@ function VentasDiarias() {
                     onChange={(e) => buscarClientesFactura(e.target.value)}
                     placeholder="Escribe el nombre del cliente..."
                     autoComplete="off"
+                    data-factura-cabecera
+                    data-campo="cliente"
+                    onKeyDown={manejarTecladoCabeceraFactura}
                   />
 
                   {clientesFactura.length > 0 && (
                     <ul className="ventas-results">
-                      {clientesFactura.map((cliente) => (
+                      {clientesFactura.map((cliente, index) => (
                         <li
                           key={cliente.id_cliente}
+                          className={
+                            index === clienteActivoIndex
+                              ? "is-keyboard-active"
+                              : ""
+                          }
+                          onMouseEnter={() => setClienteActivoIndex(index)}
                           onClick={() => seleccionarClienteFactura(cliente)}
                         >
                           <strong>{cliente.nombre}</strong>
@@ -1186,7 +1668,14 @@ function VentasDiarias() {
                 </button>
               </div>
 
-              <div className="ventas-factura-table-wrap">
+              <div className="ventas-keyboard-help" role="note">
+                <span>⌨ Enter o →: siguiente campo</span>
+                <span>←: campo anterior</span>
+                <span>↑ / ↓: opciones o filas</span>
+                <span>Esc: cerrar resultados</span>
+              </div>
+
+              <div ref={facturaGridRef} className="ventas-factura-table-wrap">
                 <table className="ventas-factura-table">
                   <thead>
                     <tr>
@@ -1228,28 +1717,50 @@ function VentasDiarias() {
                                   }
                                   placeholder="Buscar producto..."
                                   autoComplete="off"
+                                  data-row-id={item.rowId}
+                                  data-grid-row={index}
+                                  data-grid-col={0}
+                                  onKeyDown={(event) =>
+                                    manejarTecladoGridFactura(
+                                      event,
+                                      item,
+                                      index,
+                                      0
+                                    )
+                                  }
                                 />
 
                                 {item.resultados.length > 0 && (
                                   <ul className="ventas-results">
-                                    {item.resultados.map((producto) => (
-                                      <li
-                                        key={producto.id_producto}
-                                        onClick={() =>
-                                          seleccionarProductoFactura(
-                                            item.rowId,
-                                            producto
-                                          )
-                                        }
-                                      >
-                                        <strong>{producto.nombre}</strong>
-                                        <br />
-                                        <small>
-                                          ID {producto.id_producto} · Stock{" "}
-                                          {number(producto.stock || 0)}
-                                        </small>
-                                      </li>
-                                    ))}
+                                    {item.resultados.map(
+                                      (producto, resultadoIndex) => (
+                                        <li
+                                          key={`${producto.id_producto}-${resultadoIndex}`}
+                                          className={
+                                            resultadoIndex === item.resultadoActivo
+                                              ? "is-keyboard-active"
+                                              : ""
+                                          }
+                                          onMouseEnter={() =>
+                                            actualizarProductoFactura(item.rowId, {
+                                              resultadoActivo: resultadoIndex,
+                                            })
+                                          }
+                                          onClick={() =>
+                                            seleccionarProductoFactura(
+                                              item.rowId,
+                                              producto
+                                            )
+                                          }
+                                        >
+                                          <strong>{producto.nombre}</strong>
+                                          <br />
+                                          <small>
+                                            ID {producto.id_producto} · Stock{" "}
+                                            {number(producto.stock || 0)}
+                                          </small>
+                                        </li>
+                                      ))}
                                   </ul>
                                 )}
                               </div>
@@ -1272,6 +1783,17 @@ function VentasDiarias() {
                                     e.target.value
                                   )
                                 }
+                                data-row-id={item.rowId}
+                                data-grid-row={index}
+                                data-grid-col={1}
+                                onKeyDown={(event) =>
+                                  manejarTecladoGridFactura(
+                                    event,
+                                    item,
+                                    index,
+                                    1
+                                  )
+                                }
                               >
                                 <option value="">
                                   {item.id_producto
@@ -1284,12 +1806,18 @@ function VentasDiarias() {
                                     key={lote.id_lote}
                                     value={lote.id_lote}
                                   >
-                                    Lote {lote.id_lote} · Stock{" "}
+                                    Lote {lote.id_lote} · {lote.propietario_tipo === "INVERSIONISTA" ? lote.propietario_nombre : "Empresa"} · Stock{" "}
                                     {number(lote.cantidad_actual)} · Costo{" "}
                                     {money(lote.precio_compra || 0)}
                                   </option>
                                 ))}
                               </select>
+
+                              {item.lotes.length === 1 && item.id_lote && (
+                                <div className="ventas-auto-lote">
+                                  ✓ Lote asignado automáticamente
+                                </div>
+                              )}
 
                               {item.loteSeleccionado && (
                                 <div className="ventas-lote-helper">
@@ -1318,6 +1846,17 @@ function VentasDiarias() {
                                   })
                                 }
                                 placeholder="0"
+                                data-row-id={item.rowId}
+                                data-grid-row={index}
+                                data-grid-col={2}
+                                onKeyDown={(event) =>
+                                  manejarTecladoGridFactura(
+                                    event,
+                                    item,
+                                    index,
+                                    2
+                                  )
+                                }
                               />
                             </td>
 
@@ -1332,6 +1871,17 @@ function VentasDiarias() {
                                   })
                                 }
                                 placeholder="0"
+                                data-row-id={item.rowId}
+                                data-grid-row={index}
+                                data-grid-col={3}
+                                onKeyDown={(event) =>
+                                  manejarTecladoGridFactura(
+                                    event,
+                                    item,
+                                    index,
+                                    3
+                                  )
+                                }
                               />
                             </td>
 
@@ -1361,6 +1911,16 @@ function VentasDiarias() {
                     )}
                   </tbody>
                 </table>
+              </div>
+
+              <div className="ventas-despiece-section">
+                <DespieceSketchCut
+                                ref={despieceFacturaRef}
+                                documentoTipo="FACTURA_VENTA"
+                                documentoId={facturaIdGuardada}
+                                clienteNombre={facturaForm.clienteNombre || facturaForm.searchCliente}
+                                titulo="Despiece para venta facturada"
+                              />
               </div>
 
               <div className="ventas-factura-summary">
@@ -1397,7 +1957,7 @@ function VentasDiarias() {
               <div className="ventas-factura-actions">
                 <button
                   type="button"
-                  className="ventas-btn-filter ventas-btn-filter-secondary"
+                  className="ventas-action-btn ventas-action-btn-ghost"
                   onClick={limpiarFactura}
                 >
                   Limpiar
@@ -1405,15 +1965,23 @@ function VentasDiarias() {
 
                 <button
                   type="button"
-                  className="ventas-btn-filter ventas-btn-filter-secondary"
-                  onClick={imprimirFactura}
+                  className="ventas-action-btn ventas-action-btn-secondary"
+                  onClick={descargarFactura}
                 >
-                  Imprimir factura
+                  Descargar factura + piezas
                 </button>
 
                 <button
                   type="button"
-                  className="ventas-btn-submit"
+                  className="ventas-action-btn ventas-action-btn-primary"
+                  onClick={descargarOrdenCorte}
+                >
+                  Descargar despiece de corte
+                </button>
+
+                <button
+                  type="button"
+                  className="ventas-action-btn ventas-action-btn-save"
                   disabled={loadingFactura}
                   onClick={registrarVentaFacturada}
                 >
@@ -1626,3 +2194,4 @@ function VentasDiarias() {
 }
 
 export default VentasDiarias;
+

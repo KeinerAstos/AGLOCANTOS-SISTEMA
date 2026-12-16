@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import API_URL from "../api/api.js";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../api/client.js";
+import DespieceSketchCut from "../components/DespieceSketchCut.jsx";
+import { descargarPdfAutenticado } from "../utils/descargarPdfAutenticado.js";
 
 function Fianzas() {
   const [form, setForm] = useState({
@@ -16,8 +17,18 @@ function Fianzas() {
   const [items, setItems] = useState([]);
   const [toast, setToast] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [facturaIdGuardada, setFacturaIdGuardada] = useState(null);
+  const despieceCreditoRef = useRef(null);
 
-  const fechaActual = () => new Date().toISOString().split("T")[0];
+  const formatearFechaLocal = (fecha = new Date()) => {
+    const anio = fecha.getFullYear();
+    const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+    const dia = String(fecha.getDate()).padStart(2, "0");
+
+    return `${anio}-${mes}-${dia}`;
+  };
+
+  const fechaActual = () => formatearFechaLocal(new Date());
 
   useEffect(() => {
     setForm((prev) => ({
@@ -77,6 +88,10 @@ function Fianzas() {
 
   const handleFormChange = (e) => {
     const { name, value } = e.target;
+
+    if (name === "id_factura") {
+      setFacturaIdGuardada(null);
+    }
 
     setForm((prev) => ({
       ...prev,
@@ -262,10 +277,19 @@ function Fianzas() {
         return;
       }
 
+      const lotesDisponibles = Array.isArray(data) ? data : [];
+
       actualizarItem(rowId, {
-        lotes: Array.isArray(data) ? data : [],
+        lotes: lotesDisponibles,
         loadingLotes: false,
       });
+
+      if (lotesDisponibles.length === 0) {
+        mostrarToast(
+          "El producto no tiene lotes registrados en la bodega seleccionada",
+          "info"
+        );
+      }
     } catch (error) {
       console.error("Error cargando lotes:", error);
       mostrarToast("No se pudieron cargar los lotes", "err");
@@ -299,7 +323,7 @@ function Fianzas() {
     });
 
     if (Number(lote.cantidad_actual || 0) <= 0) {
-      mostrarToast("Atención: el lote seleccionado no tiene stock positivo", "err");
+      mostrarToast(`Lote con saldo ${plainNumber(lote.cantidad_actual)}. La venta se puede registrar y el inventario continuara en negativo.`, "info");
     }
   };
 
@@ -348,13 +372,6 @@ function Fianzas() {
         return false;
       }
 
-      if (Number(item.cantidad) > Number(item.stock_lote)) {
-        mostrarToast(
-          `La cantidad de la fila ${fila} supera el stock disponible del lote`,
-          "err"
-        );
-        return false;
-      }
     }
 
     return true;
@@ -406,9 +423,22 @@ function Fianzas() {
         return;
       }
 
-      mostrarToast(data?.message || "Factura a crédito registrada correctamente", "ok");
+      const idFacturaFinal = data?.id_factura || payload.id_factura;
+      setFacturaIdGuardada(idFacturaFinal);
 
-      limpiarFormulario();
+      if (despieceCreditoRef.current?.tienePendiente()) {
+        try {
+          await despieceCreditoRef.current.guardar(idFacturaFinal);
+        } catch (despieceError) {
+          mostrarToast(
+            `La factura #${idFacturaFinal} quedó guardada, pero el despiece no: ${despieceError.message}`,
+            "err"
+          );
+          return;
+        }
+      }
+
+      mostrarToast(data?.message || "Factura a crédito registrada correctamente", "ok");
     } catch (error) {
       console.error("Error registrando factura:", error);
       mostrarToast("No se pudo conectar con el servidor", "err");
@@ -417,19 +447,108 @@ function Fianzas() {
     }
   };
 
-  const imprimirFactura = () => {
-    if (!form.id_factura) {
-      mostrarToast("Ingrese número de factura para imprimir", "err");
+  const resolverIdDespieceCredito = async (idFactura) => {
+    const guardado = despieceCreditoRef.current?.obtenerGuardado?.();
+    const idGuardado = Number(guardado?.id_despiece || 0);
+
+    if (idGuardado) {
+      return idGuardado;
+    }
+
+    const response = await apiFetch(
+      `/despieces/documento/VENTA_CREDITO/${encodeURIComponent(idFactura)}`
+    );
+
+    if (response.status === 404) {
+      return 0;
+    }
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      throw new Error(
+        data?.message ||
+          data?.error ||
+          "No se pudo consultar el despiece asociado a la venta a crédito"
+      );
+    }
+
+    return Number(data?.despiece?.id_despiece || 0);
+  };
+
+  const descargarFacturaCredito = async () => {
+    const idParaDescargar = Number(facturaIdGuardada || form.id_factura || 0);
+
+    if (!idParaDescargar) {
+      mostrarToast("Ingrese número de factura para descargar", "err");
       return;
     }
 
-    window.open(
-      `${API_URL}/imprimir_pdf_fianza/fianza/pdf/${form.id_factura}`,
-      "_blank"
-    );
+    try {
+      const idDespiece = await resolverIdDespieceCredito(idParaDescargar);
+      const ruta = idDespiece
+        ? `/despieces/${idDespiece}/pdf/cliente`
+        : `/imprimir_pdf_fianza/fianza/pdf/${encodeURIComponent(idParaDescargar)}`;
+
+      await descargarPdfAutenticado({
+        ruta,
+        nombreArchivo: idDespiece
+          ? `venta_credito_${idParaDescargar}_con_piezas.pdf`
+          : `venta_credito_${idParaDescargar}.pdf`,
+      });
+
+      mostrarToast(
+        idDespiece
+          ? "Comprobante con lista de piezas descargado"
+          : "Comprobante descargado. Esta venta todavía no tiene despiece asociado.",
+        "ok"
+      );
+    } catch (error) {
+      console.error("Error descargando venta a crédito:", error);
+      mostrarToast(
+        error.message || "No se pudo descargar el comprobante",
+        "err"
+      );
+    }
+  };
+
+  const descargarOrdenCorteCredito = async () => {
+    const idParaDescargar = Number(facturaIdGuardada || form.id_factura || 0);
+
+    if (!idParaDescargar) {
+      mostrarToast("Ingrese número de factura para descargar", "err");
+      return;
+    }
+
+    try {
+      const idDespiece = await resolverIdDespieceCredito(idParaDescargar);
+
+      if (!idDespiece) {
+        mostrarToast(
+          "La venta a crédito todavía no tiene un despiece guardado.",
+          "err"
+        );
+        return;
+      }
+
+      await descargarPdfAutenticado({
+        ruta: `/despieces/${idDespiece}/pdf/produccion`,
+        nombreArchivo: `orden_corte_credito_${idParaDescargar}.pdf`,
+      });
+
+      mostrarToast("Despiece para producción descargado", "ok");
+    } catch (error) {
+      console.error("Error descargando orden de corte:", error);
+      mostrarToast(
+        error.message || "No se pudo descargar el despiece de corte",
+        "err"
+      );
+    }
   };
 
   const limpiarFormulario = () => {
+    despieceCreditoRef.current?.reset();
+    setFacturaIdGuardada(null);
     setForm({
       id_factura: "",
       fecha_venta: fechaActual(),
@@ -465,10 +584,18 @@ function Fianzas() {
 
           <button
             type="button"
-            className="credito-btn credito-btn-primary"
-            onClick={imprimirFactura}
+            className="credito-btn credito-btn-secondary"
+            onClick={descargarFacturaCredito}
           >
-            Imprimir comprobante
+            Descargar comprobante + piezas
+          </button>
+
+          <button
+            type="button"
+            className="credito-btn credito-btn-primary"
+            onClick={descargarOrdenCorteCredito}
+          >
+            Descargar despiece de corte
           </button>
         </div>
       </section>
@@ -660,15 +787,17 @@ function Fianzas() {
                               {item.lotes.map((lote) => {
                                 const stock = Number(lote.cantidad_actual || 0);
                                 const estado =
-                                  stock <= 0
-                                    ? "SIN STOCK"
+                                  stock < 0
+                                    ? "SALDO NEGATIVO"
+                                    : stock === 0
+                                    ? "SALDO CERO"
                                     : stock <= 5
                                     ? "STOCK BAJO"
                                     : "DISPONIBLE";
 
                                 return (
                                   <option key={lote.id_lote} value={lote.id_lote}>
-                                    {estado} · Lote #{lote.id_lote} · Costo{" "}
+                                    {estado} · Lote #{lote.id_lote} · {lote.propietario_tipo === "INVERSIONISTA" ? lote.propietario_nombre : "Empresa"} · Costo{" "}
                                     {money(lote.precio_compra)} · Stock{" "}
                                     {plainNumber(lote.cantidad_actual)}
                                   </option>
@@ -747,6 +876,16 @@ function Fianzas() {
           </div>
         </section>
 
+        <div className="credito-despiece-section">
+          <DespieceSketchCut
+                    ref={despieceCreditoRef}
+                    documentoTipo="VENTA_CREDITO"
+                    documentoId={facturaIdGuardada || form.id_factura}
+                    clienteNombre={form.cliente_nombre || clienteBusqueda}
+                    titulo="Despiece para venta a crédito"
+                  />
+        </div>
+
         <section className="credito-summary-layout">
           <article className="credito-summary-card credito-main-summary">
             <div className="credito-summary-header">
@@ -784,7 +923,7 @@ function Fianzas() {
               <div className="credito-summary-actions">
                 <button
                   type="submit"
-                  className="credito-btn credito-btn-success"
+                  className="credito-btn credito-btn-save"
                   disabled={loading}
                 >
                   {loading ? "Registrando..." : "Registrar venta a crédito"}
@@ -793,9 +932,17 @@ function Fianzas() {
                 <button
                   type="button"
                   className="credito-btn credito-btn-primary"
-                  onClick={imprimirFactura}
+                  onClick={descargarFacturaCredito}
                 >
-                  Imprimir comprobante
+                  Descargar comprobante + piezas
+                </button>
+
+                <button
+                  type="button"
+                  className="credito-btn credito-btn-primary"
+                  onClick={descargarOrdenCorteCredito}
+                >
+                  Descargar despiece de corte
                 </button>
 
                 <button
@@ -804,6 +951,14 @@ function Fianzas() {
                   onClick={agregarItem}
                 >
                   Agregar otro item
+                </button>
+
+                <button
+                  type="button"
+                  className="credito-btn credito-btn-ghost"
+                  onClick={limpiarFormulario}
+                >
+                  Nueva factura
                 </button>
               </div>
             </div>

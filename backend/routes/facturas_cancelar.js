@@ -50,21 +50,23 @@ router.get("/productos", (req, res) => {
   const like = `%${query}%`;
 
   const sql = `
-    SELECT 
-      l.id_lote,
-      l.id_producto,
+    SELECT
+      i.id_producto,
       i.nombre,
-      l.precio_compra,
-      l.cantidad_actual AS stock
-    FROM lotes AS l
-    JOIN inventario AS i 
+      COUNT(l.id_lote) AS cantidad_lotes,
+      COALESCE(SUM(l.cantidad_actual), 0) AS stock
+    FROM inventario AS i
+    INNER JOIN lotes AS l
       ON l.id_producto = i.id_producto
-    WHERE 
+    WHERE
       LOWER(i.nombre) LIKE ?
-      OR CAST(l.id_producto AS CHAR) LIKE ?
-    ORDER BY 
-      l.cantidad_actual DESC,
-      l.id_lote ASC
+      OR CAST(i.id_producto AS CHAR) LIKE ?
+    GROUP BY
+      i.id_producto,
+      i.nombre
+    ORDER BY
+      i.nombre ASC,
+      i.id_producto ASC
     LIMIT 10
   `;
 

@@ -309,6 +309,295 @@ router.post('/producto', (req, res) => {
   });
 });
 
+// BULK INVENTORY ENTRY START
+router.post('/entrada-masiva', async (req, res) => {
+  const {
+    id_compra,
+    fecha_compra,
+    items,
+    modo_factura = 'nueva'
+  } = req.body || {};
+
+  const idCompra = Number(id_compra);
+  const fechaCompra = String(fecha_compra || '').trim();
+  const itemsRecibidos = Array.isArray(items) ? items : [];
+  const modoFactura = modo_factura === 'agregar' ? 'agregar' : 'nueva';
+
+  if (!Number.isInteger(idCompra) || idCompra <= 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'El numero de factura de compra es obligatorio y debe ser mayor a cero'
+    });
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaCompra)) {
+    return res.status(400).json({
+      success: false,
+      message: 'La fecha de compra es obligatoria'
+    });
+  }
+
+  if (itemsRecibidos.length === 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'Agrega al menos un producto a la factura'
+    });
+  }
+
+  if (itemsRecibidos.length > 300) {
+    return res.status(400).json({
+      success: false,
+      message: 'El ingreso masivo admite maximo 300 filas por operacion'
+    });
+  }
+
+  const itemsNormalizados = [];
+
+  for (let index = 0; index < itemsRecibidos.length; index += 1) {
+    const item = itemsRecibidos[index] || {};
+    const idProducto = Number(item.id_producto);
+    const cantidad = Number(item.cantidad_entrada);
+    const precio = Number(item.precio_compra_lote);
+    const idLote = item.id_lote_seleccionado
+      ? Number(item.id_lote_seleccionado)
+      : null;
+    const crearNuevoLote = Boolean(item.crear_nuevo_lote);
+
+    if (!Number.isInteger(idProducto) || idProducto <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: `La fila ${index + 1} no tiene un producto valido`
+      });
+    }
+
+    if (!Number.isFinite(cantidad) || cantidad <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: `La cantidad de la fila ${index + 1} debe ser mayor a cero`
+      });
+    }
+
+    if (!Number.isFinite(precio) || precio <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: `El costo de la fila ${index + 1} debe ser mayor a cero`
+      });
+    }
+
+    if (!crearNuevoLote && (!Number.isInteger(idLote) || idLote <= 0)) {
+      return res.status(400).json({
+        success: false,
+        message: `Selecciona un lote o indica nuevo lote en la fila ${index + 1}`
+      });
+    }
+
+    itemsNormalizados.push({
+      id_producto: idProducto,
+      cantidad_entrada: cantidad,
+      precio_compra_lote: precio,
+      id_lote_seleccionado: crearNuevoLote ? null : idLote,
+      crear_nuevo_lote: crearNuevoLote
+    });
+  }
+
+  const agrupados = new Map();
+
+  for (const item of itemsNormalizados) {
+    const clave = item.crear_nuevo_lote
+      ? `nuevo|${item.id_producto}|${item.precio_compra_lote}`
+      : `existente|${item.id_producto}|${item.id_lote_seleccionado}`;
+
+    if (!agrupados.has(clave)) {
+      agrupados.set(clave, { ...item });
+      continue;
+    }
+
+    const actual = agrupados.get(clave);
+    actual.cantidad_entrada += item.cantidad_entrada;
+  }
+
+  let connection;
+
+  try {
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+
+    const [columnas] = await connection.query(
+      `
+        SELECT COLUMN_NAME
+        FROM information_schema.columns
+        WHERE table_schema = DATABASE()
+          AND table_name = 'entrada'
+          AND column_name = 'id_entrada'
+      `
+    );
+
+    if (columnas.length === 0) {
+      await connection.rollback();
+      connection.release();
+      return res.status(409).json({
+        success: false,
+        code: 'MIGRACION_ENTRADA_PENDIENTE',
+        message: 'La tabla entrada todavia no permite varios productos por factura. Ejecuta la migracion incluida en el modulo.'
+      });
+    }
+
+    const [facturaExistente] = await connection.query(
+      `
+        SELECT COUNT(*) AS total
+        FROM entrada
+        WHERE id_compra = ?
+      `,
+      [idCompra]
+    );
+
+    const lineasExistentes = Number(facturaExistente[0]?.total || 0);
+
+    if (lineasExistentes > 0 && modoFactura !== 'agregar') {
+      await connection.rollback();
+      connection.release();
+      return res.status(409).json({
+        success: false,
+        code: 'FACTURA_COMPRA_EXISTENTE',
+        message: `La factura ${idCompra} ya tiene ${lineasExistentes} item(s) registrados. Confirma si deseas agregar mas productos.`,
+        lineas_existentes: lineasExistentes
+      });
+    }
+
+    const resultados = [];
+    let unidadesTotales = 0;
+    let costoTotal = 0;
+
+    for (const item of agrupados.values()) {
+      const [productos] = await connection.query(
+        `
+          SELECT id_producto, nombre
+          FROM inventario
+          WHERE id_producto = ?
+          LIMIT 1
+          FOR UPDATE
+        `,
+        [item.id_producto]
+      );
+
+      if (productos.length === 0) {
+        throw new Error(`El producto ${item.id_producto} no existe`);
+      }
+
+      let idLoteFinal = null;
+      let precioFinal = item.precio_compra_lote;
+      let destino = 'nuevo';
+
+      if (!item.crear_nuevo_lote) {
+        const [lotes] = await connection.query(
+          `
+            SELECT id_lote, id_producto, precio_compra
+            FROM lotes
+            WHERE id_lote = ?
+              AND id_producto = ?
+            LIMIT 1
+            FOR UPDATE
+          `,
+          [item.id_lote_seleccionado, item.id_producto]
+        );
+
+        if (lotes.length === 0) {
+          throw new Error(
+            `El lote ${item.id_lote_seleccionado} no pertenece al producto ${productos[0].nombre}`
+          );
+        }
+
+        idLoteFinal = Number(lotes[0].id_lote);
+        precioFinal = Number(lotes[0].precio_compra || 0);
+        destino = 'existente';
+
+        await connection.query(
+          `
+            UPDATE lotes
+            SET cantidad_actual = COALESCE(cantidad_actual, 0) + ?,
+                cantidad_inicial = COALESCE(cantidad_inicial, 0) + ?
+            WHERE id_lote = ?
+          `,
+          [item.cantidad_entrada, item.cantidad_entrada, idLoteFinal]
+        );
+      } else {
+        const [nuevoLote] = await connection.query(
+          `
+            INSERT INTO lotes
+              (id_producto, id_compra, cantidad_inicial, cantidad_actual, precio_compra, fecha_ingreso)
+            VALUES (?, ?, ?, ?, ?, ?)
+          `,
+          [
+            item.id_producto,
+            idCompra,
+            item.cantidad_entrada,
+            item.cantidad_entrada,
+            item.precio_compra_lote,
+            fechaCompra
+          ]
+        );
+
+        idLoteFinal = Number(nuevoLote.insertId);
+      }
+
+      await connection.query(
+        `
+          INSERT INTO entrada
+            (id_compra, id_producto, cantidad, fecha_compra)
+          VALUES (?, ?, ?, ?)
+        `,
+        [idCompra, item.id_producto, item.cantidad_entrada, fechaCompra]
+      );
+
+      unidadesTotales += item.cantidad_entrada;
+      costoTotal += item.cantidad_entrada * precioFinal;
+
+      resultados.push({
+        id_producto: item.id_producto,
+        producto: productos[0].nombre,
+        id_lote: idLoteFinal,
+        destino,
+        cantidad: item.cantidad_entrada,
+        precio_compra: precioFinal,
+        subtotal: item.cantidad_entrada * precioFinal
+      });
+    }
+
+    await connection.commit();
+    connection.release();
+
+    return res.json({
+      success: true,
+      message: `Factura ${idCompra} registrada con ${resultados.length} item(s)`,
+      id_compra: idCompra,
+      fecha_compra: fechaCompra,
+      items_registrados: resultados.length,
+      unidades_totales: unidadesTotales,
+      costo_total: costoTotal,
+      agregada_a_factura_existente: lineasExistentes > 0,
+      items: resultados
+    });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch {
+        // No reemplazar el error original.
+      }
+      connection.release();
+    }
+
+    console.error('Error registrando entrada masiva:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Error registrando la entrada masiva',
+      error: error.sqlMessage || error.message
+    });
+  }
+});
+// BULK INVENTORY ENTRY END
+
 // ===============================
 // ENTRADA DE INVENTARIO
 // ===============================

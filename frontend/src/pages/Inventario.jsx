@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { apiFetch } from "../api/client.js";
+import IngresoMasivoInventario from "./IngresoMasivoInventario.jsx";
 
 
 function Inventario() {
@@ -541,6 +542,13 @@ function Inventario() {
           >
             Registrar entrada
           </button>
+          <button
+            type="button"
+            className={vista === "entrada-masiva" ? "inv-tab active" : "inv-tab"}
+            onClick={() => setVista("entrada-masiva")}
+          >
+            Ingreso multiple
+          </button>
 
           <button
             type="button"
@@ -733,6 +741,17 @@ function Inventario() {
         </section>
       )}
 
+      {vista === "entrada-masiva" && (
+        <IngresoMasivoInventario
+          mostrarToast={mostrarToast}
+          formatearMoneda={formatearMoneda}
+          onCompletado={async () => {
+            setLotesPorProducto({});
+            setProductoExpandido(null);
+            await cargarInventario({ pageValue: 1 });
+          }}
+        />
+      )}
       {vista === "inventario" && (
         <section className="inv-panel">
           <div className="inv-table-header">

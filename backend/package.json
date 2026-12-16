@@ -4,7 +4,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "jest --passWithNoTests"
+    "test": "jest --passWithNoTests",
+    "migrate:despieces": "node scripts/migrate_despieces.js"
   },
   "keywords": [],
   "author": "",
@@ -18,7 +19,9 @@
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.1.1",
     "mysql2": "^3.22.2",
-    "pdfkit": "^0.18.0"
+    "pdfkit": "^0.18.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38"
   },
   "devDependencies": {
     "jest": "^29.7.0"

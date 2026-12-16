@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import BodegaOperativaSelector from "../components/BodegaOperativaSelector.jsx";
 
 function DashboardLayout() {
   const navigate = useNavigate();
@@ -9,7 +10,8 @@ function DashboardLayout() {
   const cerrarSesion = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("usuario");
-    navigate("/", { replace: true });
+    localStorage.removeItem("bodega_operativa");
+    navigate("/login", { replace: true });
   };
 
   return (
@@ -25,19 +27,75 @@ function DashboardLayout() {
         </div>
 
         <nav className="sidebar-nav">
-          <div className="nav-section">
-            <p className="nav-section-title">Principal</p>
+          <details
+            className="nav-section nav-accordion"
+            open={window.location.pathname === "/app" ||
+              window.location.pathname === "/app/" ||
+              window.location.pathname.startsWith("/app/dashboard")}
+            onToggle={(event) => {
+              if (!event.currentTarget.open) return;
 
-            <NavLink to="/app" end>
+              document
+                .querySelectorAll("details.nav-accordion")
+                .forEach((item) => {
+                  if (item !== event.currentTarget) {
+                    item.removeAttribute("open");
+                  }
+                });
+            }}
+          >
+            <summary className="nav-accordion-summary">
+              <span className="nav-accordion-title">
+                <span className="nav-accordion-icon">⌂</span>
+                <span>Principal</span>
+              </span>
+
+              <span className="nav-accordion-meta">
+                <span className="nav-accordion-count">1</span>
+                <span className="nav-accordion-chevron">›</span>
+              </span>
+            </summary>
+
+            <div className="nav-accordion-items">
+              <NavLink to="/app" end>
               <span className="nav-icon">📊</span>
               <span>Dashboard</span>
             </NavLink>
-          </div>
+            </div>
+          </details>
 
-          <div className="nav-section">
-            <p className="nav-section-title">Operación</p>
+          <details
+            className="nav-section nav-accordion"
+            open={window.location.pathname.startsWith("/app/ventas") ||
+              window.location.pathname.startsWith("/app/fianzas") ||
+              window.location.pathname.startsWith("/app/facturas-canceladas") ||
+              window.location.pathname.startsWith("/app/clientes")}
+            onToggle={(event) => {
+              if (!event.currentTarget.open) return;
 
-            <NavLink to="/app/ventas">
+              document
+                .querySelectorAll("details.nav-accordion")
+                .forEach((item) => {
+                  if (item !== event.currentTarget) {
+                    item.removeAttribute("open");
+                  }
+                });
+            }}
+          >
+            <summary className="nav-accordion-summary">
+              <span className="nav-accordion-title">
+                <span className="nav-accordion-icon">▤</span>
+                <span>Operación</span>
+              </span>
+
+              <span className="nav-accordion-meta">
+                <span className="nav-accordion-count">4</span>
+                <span className="nav-accordion-chevron">›</span>
+              </span>
+            </summary>
+
+            <div className="nav-accordion-items">
+              <NavLink to="/app/ventas">
               <span className="nav-icon">🧾</span>
               <span>Ventas diarias</span>
             </NavLink>
@@ -47,34 +105,187 @@ function DashboardLayout() {
               <span>Venta a crédito</span>
             </NavLink>
 
+            <NavLink to="/app/facturas-canceladas">
+              <span className="nav-icon">&#9989;</span>
+              <span>Facturas canceladas</span>
+            </NavLink>
+
             <NavLink to="/app/clientes">
               <span className="nav-icon">👥</span>
               <span>Clientes</span>
             </NavLink>
-          </div>
+            </div>
+          </details>
 
-          <div className="nav-section">
-            <p className="nav-section-title">Inventario</p>
+          <details
+            className="nav-section nav-accordion"
+            open={window.location.pathname.startsWith("/app/inventario") ||
+              window.location.pathname.startsWith("/app/lotes") ||
+              window.location.pathname.startsWith("/app/bodegas") ||
+              window.location.pathname.startsWith("/app/traslados") ||
+              window.location.pathname.startsWith("/app/inversiones")}
+            onToggle={(event) => {
+              if (!event.currentTarget.open) return;
 
-            <NavLink to="/app/inventario">
+              document
+                .querySelectorAll("details.nav-accordion")
+                .forEach((item) => {
+                  if (item !== event.currentTarget) {
+                    item.removeAttribute("open");
+                  }
+                });
+            }}
+          >
+            <summary className="nav-accordion-summary">
+              <span className="nav-accordion-title">
+                <span className="nav-accordion-icon">▦</span>
+                <span>Inventario</span>
+              </span>
+
+              <span className="nav-accordion-meta">
+                <span className="nav-accordion-count">4</span>
+                <span className="nav-accordion-chevron">›</span>
+              </span>
+            </summary>
+
+            <div className="nav-accordion-items">
+              <NavLink to="/app/inventario">
               <span className="nav-icon">📦</span>
               <span>Inventario</span>
             </NavLink>
 
-            <NavLink to="/app/lotes">
-              <span className="nav-icon">🏷️</span>
-              <span>Lotes</span>
+            <NavLink to="/app/bodegas">
+              <span className="nav-icon">🏬</span>
+              <span>Bodegas</span>
             </NavLink>
-          </div>
 
-          <div className="nav-section">
-            <p className="nav-section-title">Análisis</p>
+            <NavLink to="/app/traslados">
+              <span className="nav-icon">🚚</span>
+              <span>Traslados</span>
+            </NavLink>
 
-            <NavLink to="/app/reportes">
+            <NavLink to="/app/inversiones">
+              <span className="nav-icon">$</span>
+              <span>Inversiones</span>
+            </NavLink>
+            </div>
+          </details>
+
+          <details
+            className="nav-section nav-accordion"
+            open={window.location.pathname.startsWith("/app/produccion")}
+            onToggle={(event) => {
+              if (!event.currentTarget.open) return;
+
+              document
+                .querySelectorAll("details.nav-accordion")
+                .forEach((item) => {
+                  if (item !== event.currentTarget) {
+                    item.removeAttribute("open");
+                  }
+                });
+            }}
+          >
+            <summary className="nav-accordion-summary">
+              <span className="nav-accordion-title">
+                <span className="nav-accordion-icon">▧</span>
+                <span>Producción</span>
+              </span>
+
+              <span className="nav-accordion-meta">
+                <span className="nav-accordion-count">1</span>
+                <span className="nav-accordion-chevron">›</span>
+              </span>
+            </summary>
+
+            <div className="nav-accordion-items">
+              <NavLink to="/app/produccion/despieces">
+                <span className="nav-icon">✂</span>
+                <span>Optimizador de corte</span>
+              </NavLink>
+            </div>
+          </details>
+
+          <details
+            className="nav-section nav-accordion"
+            open={window.location.pathname.startsWith("/app/catalogo-admin")}
+            onToggle={(event) => {
+              if (!event.currentTarget.open) return;
+
+              document
+                .querySelectorAll("details.nav-accordion")
+                .forEach((item) => {
+                  if (item !== event.currentTarget) {
+                    item.removeAttribute("open");
+                  }
+                });
+            }}
+          >
+            <summary className="nav-accordion-summary">
+              <span className="nav-accordion-title">
+                <span className="nav-accordion-icon">◇</span>
+                <span>Catálogo público</span>
+              </span>
+
+              <span className="nav-accordion-meta">
+                <span className="nav-accordion-count">2</span>
+                <span className="nav-accordion-chevron">›</span>
+              </span>
+            </summary>
+
+            <div className="nav-accordion-items">
+              <NavLink to="/app/catalogo-admin">
+              <span className="nav-icon">🛋️</span>
+              <span>Catálogo de muebles</span>
+            </NavLink>
+
+            <a href="/catalogo" target="_blank" rel="noreferrer">
+              <span className="nav-icon">↗</span>
+              <span>Ver tienda pública</span>
+            </a>
+            </div>
+          </details>
+
+          <details
+            className="nav-section nav-accordion"
+            open={window.location.pathname.startsWith("/app/reportes") ||
+              window.location.pathname.startsWith("/app/historial-ventas")}
+            onToggle={(event) => {
+              if (!event.currentTarget.open) return;
+
+              document
+                .querySelectorAll("details.nav-accordion")
+                .forEach((item) => {
+                  if (item !== event.currentTarget) {
+                    item.removeAttribute("open");
+                  }
+                });
+            }}
+          >
+            <summary className="nav-accordion-summary">
+              <span className="nav-accordion-title">
+                <span className="nav-accordion-icon">⌁</span>
+                <span>Análisis</span>
+              </span>
+
+              <span className="nav-accordion-meta">
+                <span className="nav-accordion-count">2</span>
+                <span className="nav-accordion-chevron">›</span>
+              </span>
+            </summary>
+
+            <div className="nav-accordion-items">
+              <NavLink to="/app/reportes">
               <span className="nav-icon">📈</span>
               <span>Reportes</span>
             </NavLink>
-          </div>
+
+            <NavLink to="/app/historial-ventas">
+              <span className="nav-icon">🗓️</span>
+              <span>Ventas del día a día</span>
+            </NavLink>
+            </div>
+          </details>
         </nav>
 
         <div className="sidebar-footer">
@@ -96,12 +307,16 @@ function DashboardLayout() {
             <p>Gestión de ventas, inventario, clientes, cartera y reportes</p>
           </div>
 
-          <div className="user-badge user-badge-action">
-            <span>{usuario?.nombre || "Administrador"}</span>
+          <div className="topbar-actions">
+            <BodegaOperativaSelector />
 
-            <button type="button" onClick={cerrarSesion}>
-              Cerrar sesión
-            </button>
+            <div className="user-badge user-badge-action">
+              <span>{usuario?.nombre || "Administrador"}</span>
+
+              <button type="button" onClick={cerrarSesion}>
+                Cerrar sesión
+              </button>
+            </div>
           </div>
         </header>
 

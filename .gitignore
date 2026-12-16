@@ -6,3 +6,15 @@ backend/node_modules/
 .env
 backend/.env
 .DS_Store
+
+# No subir: datos, respaldos y archivos locales
+_backups/
+backups/
+deploy/
+backend/logs/
+backend/storage/
+*.bak_*
+*.installed.txt
+*.log
+*.zip
+*.dump

@@ -7,12 +7,22 @@ router.get('/:id', (req, res) => {
 
   const sql = `
     SELECT 
-      id_lote, 
-      precio_compra, 
-      cantidad_actual, 
-      fecha_ingreso
-    FROM lotes
-    WHERE id_producto = ?
+      l.id_lote,
+      l.precio_compra,
+      l.cantidad_actual,
+      l.fecha_ingreso,
+      l.id_propietario_inventario,
+      l.id_inversion,
+      l.codigo_lote_inversion,
+      COALESCE(pi.nombre, 'Inventario de la empresa') AS propietario_nombre,
+      COALESCE(pi.tipo, 'EMPRESA') AS propietario_tipo,
+      inv.codigo AS inversion_codigo
+    FROM lotes l
+    LEFT JOIN propietarios_inventario pi
+      ON pi.id_propietario = l.id_propietario_inventario
+    LEFT JOIN inversiones inv
+      ON inv.id_inversion = l.id_inversion
+    WHERE l.id_producto = ?
     ORDER BY fecha_ingreso DESC
   `;
 
