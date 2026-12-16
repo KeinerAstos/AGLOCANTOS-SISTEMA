@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Trazo">
+  <defs>
+    <linearGradient id="tg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffc83d"/><stop offset="1" stop-color="#f08a00"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#tg)"/>
+  <rect x="12" y="13" width="40" height="38" rx="3.5" fill="none" stroke="#1c1406" stroke-width="3.2"/>
+  <path d="M12 31h25M37 13v38" stroke="#1c1406" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M16 44c6-9 11-1 16-7s9-10 14-9" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="46" cy="28" r="2.6" fill="#fff"/>
+</svg>

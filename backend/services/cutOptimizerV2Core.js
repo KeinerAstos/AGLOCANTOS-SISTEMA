@@ -20,7 +20,8 @@ function normalizeProject(input = {}) {
     throw new Error('El margen deja la lamina sin area util.');
   }
 
-  return { boardWidth, boardHeight, kerf, margin, usableWidth, usableHeight };
+  return { boardWidth, boardHeight, kerf, margin, usableWidth, usableHeight,
+    retalMinLargo: Math.max(0, number(input.retal_min_largo_mm, 300)), retalMinAncho: Math.max(0, number(input.retal_min_ancho_mm, 200)) };
 }
 
 function normalizePieces(input = []) {
@@ -238,6 +239,8 @@ function mergeAdjacentFreeRects(rects) {
   return pruneFreeRects(work);
 }
 
+const { buildCutPlan } = require('./cutPlan');
+
 function newBoard(project, index) {
   return {
     index,
@@ -250,7 +253,7 @@ function placeOnBoard(board, piece, placement, project, options) {
   const free = board.freeRects[placement.freeIndex];
   board.freeRects.splice(placement.freeIndex, 1);
   board.freeRects.push(...splitFreeRect(free, placement, options.split));
-  board.freeRects = mergeAdjacentFreeRects(board.freeRects);
+  if (process.env.SIN_FUSION !== "1") board.freeRects = mergeAdjacentFreeRects(board.freeRects);
   board.placements.push({
     instanceId: piece.instanceId,
     sourceId: piece.sourceId,
@@ -317,6 +320,7 @@ function finalizeSolution(boards, rejected, project, options, searchMeta = {}) {
     board.placements.forEach((p) => { usedArea += p.width * p.height; });
     const cut = boardCutEstimate(board, project);
     board.cuts = cut;
+    try { board.cutPlan = buildCutPlan(board, project, { retalMinLargo: project.retalMinLargo, retalMinAncho: project.retalMinAncho }); } catch (error) { board.cutPlan = null; }
     cutLength += cut.estimatedLength;
     delete board.freeRects;
   });
@@ -481,7 +485,9 @@ function optimizeCutPlan(piecesInput, projectInput) {
   const lowerBound = lowerBoundBoards(pieces, project);
   const baseSeed = hashString(pieces.map((p) => `${p.width}x${p.height}:${p.rotateAllowed ? 1 : 0}`).join('|'));
   const started = Date.now();
-  const timeBudgetMs = pieces.length > 180 ? 2400 : pieces.length > 80 ? 1500 : 850;
+  // Tiempo de búsqueda (ms). Se puede ajustar con OPTIMIZADOR_MS; por defecto más generoso que antes porque el resultado se calcula una sola vez por despiece.
+  const baseBudget = Number(process.env.OPTIMIZADOR_MS) > 0 ? Number(process.env.OPTIMIZADOR_MS) : 3500;
+  const timeBudgetMs = pieces.length > 180 ? baseBudget * 1.8 : pieces.length > 80 ? baseBudget * 1.3 : baseBudget;
   const deterministic = strategySpace();
   const rawSolutions = [];
   let bestRaw = null;
@@ -498,7 +504,7 @@ function optimizeCutPlan(piecesInput, projectInput) {
   // Intensify the search around the current best. Try to squeeze into one fewer board.
   let targetBoards = bestRaw ? bestRaw.raw.boards.length - 1 : Infinity;
   let iteration = 0;
-  while (Date.now() - started < timeBudgetMs && iteration < 180) {
+  while (Date.now() - started < timeBudgetMs && iteration < 2000) {
     const seed = (baseSeed + Math.imul(iteration + 1, 2654435761)) >>> 0;
     const strategy = randomStrategy(seed);
     const cap = Number.isFinite(targetBoards) && targetBoards >= lowerBound ? targetBoards : Infinity;

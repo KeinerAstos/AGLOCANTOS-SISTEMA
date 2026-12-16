@@ -1,5 +1,8 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import BodegaOperativaSelector from "../components/BodegaOperativaSelector.jsx";
+import Logo from "../components/Logo.jsx";
+import ThemeToggle from "../components/ThemeToggle.jsx";
+import AtajosTeclado from "../components/AtajosTeclado.jsx";
 
 function DashboardLayout() {
   const navigate = useNavigate();
@@ -18,12 +21,7 @@ function DashboardLayout() {
     <div className="app-layout">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-icon">S</div>
-
-          <div>
-            <h2>STR</h2>
-            <span>Sistema de inventario</span>
-          </div>
+          <Logo subtitulo="Aglocantos · STR" />
         </div>
 
         <nav className="sidebar-nav">
@@ -308,6 +306,8 @@ function DashboardLayout() {
           </div>
 
           <div className="topbar-actions">
+            <AtajosTeclado />
+            <ThemeToggle />
             <BodegaOperativaSelector />
 
             <div className="user-badge user-badge-action">

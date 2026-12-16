@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../api/client.js";
 import "../produccion-despieces.css";
+import ImportarFotoModal from "../components/ImportarFotoModal.jsx";
+import PlanoLamina, { SecuenciaCortes, useControlesPlano } from "../components/PlanoLamina.jsx";
 
 const EMPTY_PROJECT = {
   id_despiece: null,
@@ -491,7 +493,7 @@ function colorIndexForCode(value, length) {
   return Math.abs(hash) % Math.max(1, length);
 }
 
-function BoardDiagram({ board, project, selectedPiece, onSelectPiece }) {
+function BoardDiagram({ board, project, selectedPiece, onSelectPiece, overlay = null }) {
   const boardWidth = number(project.lamina_largo_mm, 2440);
   const boardHeight = number(project.lamina_ancho_mm, 1830);
   const palette = ["oak", "ember", "sage", "slate", "sand", "plum", "sky", "olive"];
@@ -530,6 +532,7 @@ function BoardDiagram({ board, project, selectedPiece, onSelectPiece }) {
             </button>
           );
         })}
+        {overlay}
       </div>
       <div className="cut-board-legend">
         <span>Haz clic en una pieza para inspeccionarla.</span>
@@ -706,6 +709,8 @@ function ProduccionDespieces() {
   const [historySearch, setHistorySearch] = useState("");
   const [pdfMode, setPdfMode] = useState("color");
   const [csvImportPlan, setCsvImportPlan] = useState(null);
+  const [fotoOpen, setFotoOpen] = useState(false);
+  const controlesPlano = useControlesPlano();
 
   const notify = (text, type = "ok") => {
     setMessage({ text, type });
@@ -767,7 +772,29 @@ function ProduccionDespieces() {
 
   const addPiece = () => {
     setPieces((current) => [...current, emptyPiece(current.length)]);
+    window.setTimeout(() => {   // el foco va al largo de la fila nueva para seguir escribiendo con el teclado
+      const filas = document.querySelectorAll(".pieces-step table tbody tr");
+      filas[filas.length - 1]?.querySelector("input")?.focus();
+    }, 60);
   };
+
+  // Atajos de esta pantalla: Alt+←/→ cambia de paso, [ y ] cambian de lámina, Alt+N agrega pieza, Alt+F importa desde foto
+  useEffect(() => {
+    const alTeclear = (e) => {
+      const escribiendo = ["INPUT", "TEXTAREA", "SELECT"].includes(e.target?.tagName);
+      if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); setStep((v) => Math.min(4, v + 1)); }
+      else if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); setStep((v) => Math.max(1, v - 1)); }
+      else if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); setStep(2); addPiece(); }
+      else if (e.altKey && e.key.toLowerCase() === "f") { e.preventDefault(); setStep(2); setFotoOpen(true); }
+      else if (!escribiendo && step === 3 && (e.key === "[" || e.key === "]")) {
+        const total = result?.boards?.length || 0;
+        setBoardIndex((v) => Math.max(0, Math.min(total - 1, v + (e.key === "]" ? 1 : -1))));
+        setSelectedPiece(null);
+      }
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  });
 
   const removePiece = (index) => {
     setPieces((current) => current.filter((_, pieceIndex) => pieceIndex !== index));
@@ -1224,6 +1251,7 @@ function ProduccionDespieces() {
                 <div><span>02 · PIEZAS</span><h3>Lista de corte</h3><p>Edita como una tabla. Puedes pegar directamente filas copiadas desde Excel.</p></div>
                 <div className="production-piece-actions">
                   <button type="button" className="ghost" onClick={() => setPasteOpen(true)}>Pegar desde Excel</button>
+                  <button type="button" className="ghost" onClick={() => setFotoOpen(true)} title="Leer una lista escrita a mano (Alt+F)">📷 Importar desde foto</button>
                   <input
                     id="production-csv-import"
                     type="file"
@@ -1272,7 +1300,7 @@ function ProduccionDespieces() {
                 </table>
               </div>
 
-              <div className="production-form-actions"><button type="button" className="secondary" onClick={() => setStep(1)}>← Proyecto</button><button type="button" className="secondary" onClick={save} disabled={Boolean(busy)}>{busy === "save" ? "Guardando..." : "Guardar borrador"}</button><button type="button" className="primary optimize" onClick={optimize} disabled={Boolean(busy)}>{busy === "optimize" ? "Calculando alternativas..." : "Optimizar despiece"}</button></div>
+              <div className="production-form-actions"><button type="button" className="secondary" onClick={() => setStep(1)}>← Proyecto</button><button type="button" className="secondary" data-atajo="guardar" onClick={save} disabled={Boolean(busy)}>{busy === "save" ? "Guardando..." : "Guardar borrador"}</button><button type="button" className="primary optimize" data-atajo="principal" onClick={optimize} disabled={Boolean(busy)}>{busy === "optimize" ? "Calculando alternativas..." : "Optimizar despiece"}</button></div>
             </section>
           ) : null}
 
@@ -1295,7 +1323,7 @@ function ProduccionDespieces() {
 
                 <div className="production-card board-workspace">
                   <div className="production-section-head compact"><div><span>03 · DISTRIBUCIÓN</span><h3>Lámina {boardIndex + 1} de {result?.boards?.length || 0}</h3><p>{fmt(project.lamina_largo_mm, 0)} × {fmt(project.lamina_ancho_mm, 0)} mm · {project.material || "Material"}</p></div><div className="board-nav"><button type="button" onClick={() => setBoardIndex((current) => Math.max(0, current - 1))} disabled={boardIndex <= 0}>←</button><select value={boardIndex} onChange={(e) => { setBoardIndex(Number(e.target.value)); setSelectedPiece(null); }}>{(result?.boards || []).map((board, index) => <option key={board.index || index} value={index}>Lámina {index + 1}</option>)}</select><button type="button" onClick={() => setBoardIndex((current) => Math.min((result?.boards?.length || 1) - 1, current + 1))} disabled={boardIndex >= (result?.boards?.length || 1) - 1}>→</button></div></div>
-                  {currentBoard ? <BoardDiagram board={currentBoard} project={project} selectedPiece={selectedPiece} onSelectPiece={setSelectedPiece} /> : <div className="production-empty">Optimiza el proyecto para ver las láminas.</div>}
+                  {currentBoard ? <PlanoLamina board={currentBoard} project={project} controles={controlesPlano}>{(capa) => <BoardDiagram board={currentBoard} project={project} selectedPiece={selectedPiece} onSelectPiece={setSelectedPiece} overlay={capa} />}</PlanoLamina> : <div className="production-empty">Optimiza el proyecto para ver las láminas.</div>}
                 </div>
               </div>
 
@@ -1305,7 +1333,7 @@ function ProduccionDespieces() {
                   {currentSelectedPiece ? <><h3>{currentSelectedPiece.codigo}</h3><p>{currentSelectedPiece.descripcion}</p><dl><div><dt>Medida</dt><dd>{fmt(currentSelectedPiece.width, 0)} × {fmt(currentSelectedPiece.height, 0)} mm</dd></div><div><dt>Rotada</dt><dd>{currentSelectedPiece.rotated ? "Sí" : "No"}</dd></div><div><dt>Veta</dt><dd>{currentSelectedPiece.veta === "FIJA" ? "Fija" : "Libre"}</dd></div><div className="inspector-canto"><dt>Canto</dt><dd>{cantoDescription(currentSelectedPiece)}</dd></div></dl></> : <p>Haz clic en una pieza del plano para inspeccionarla.</p>}
                 </div>
 
-                <div className="production-card cut-sequence"><span>CORTES SUGERIDOS</span><h3>Lámina {boardIndex + 1}</h3><div><strong>Verticales</strong><p>{currentBoard?.cuts?.verticalCuts?.length ? currentBoard.cuts.verticalCuts.map((value) => `${Math.round(value)} mm`).join(" · ") : "Sin líneas internas"}</p></div><div><strong>Horizontales</strong><p>{currentBoard?.cuts?.horizontalCuts?.length ? currentBoard.cuts.horizontalCuts.map((value) => `${Math.round(value)} mm`).join(" · ") : "Sin líneas internas"}</p></div><small>Secuencia orientativa. Debe validarse con la máquina, estabilidad y veta antes de ejecutar.</small></div>
+                {currentBoard?.cutPlan ? <SecuenciaCortes board={currentBoard} index={boardIndex} /> : <div className="production-card cut-sequence"><span>CORTES SUGERIDOS</span><h3>Lámina {boardIndex + 1}</h3><div><strong>Verticales</strong><p>{currentBoard?.cuts?.verticalCuts?.length ? currentBoard.cuts.verticalCuts.map((value) => `${Math.round(value)} mm`).join(" · ") : "Sin líneas internas"}</p></div><div><strong>Horizontales</strong><p>{currentBoard?.cuts?.horizontalCuts?.length ? currentBoard.cuts.horizontalCuts.map((value) => `${Math.round(value)} mm`).join(" · ") : "Sin líneas internas"}</p></div><small>Secuencia orientativa. Debe validarse con la máquina, estabilidad y veta antes de ejecutar.</small></div>}
 
                 <div className="production-card approval-card"><span>04 · PRODUCCIÓN Y PDF</span><h3>{project.estado === "APROBADO" ? "Aprobado" : "Listo para revisar"}</h3><p>Cuando confirmes el resultado, congela esta revisión y descarga el PDF operativo con el estilo que necesites.</p><button type="button" className="approve" onClick={approve} disabled={!result || Boolean(busy)}>{busy === "approve" ? "Aprobando..." : project.estado === "APROBADO" ? "✓ Aprobado para producción" : "Aprobar para producción"}</button><div className="pdf-style-switch"><button type="button" className={pdfMode === "color" ? "active" : ""} onClick={() => setPdfMode("color")}>Modo color</button><button type="button" className={pdfMode === "bn" ? "active" : ""} onClick={() => setPdfMode("bn")}>Modo B/N</button></div><div className="pdf-actions-grid"><button type="button" className={`pdf ${pdfMode === "color" ? "is-active" : ""}`} onClick={() => downloadPdf("color")} disabled={!result || Boolean(busy)}>{busy === "pdf-color" ? "Generando color..." : "Descargar PDF a color"}</button><button type="button" className={`pdf pdf-bn ${pdfMode === "bn" ? "is-active" : ""}`} onClick={() => downloadPdf("bn")} disabled={!result || Boolean(busy)}>{busy === "pdf-bn" ? "Generando B/N..." : "Descargar PDF B/N"}</button></div><small className="approval-note">El PDF a color ayuda a identificar piezas más rápido. El B/N está pensado para impresión económica o fotocopia.</small><button type="button" className="reopt" onClick={() => setStep(2)}>Editar piezas / recalcular</button></div>
               </aside>
@@ -1321,6 +1349,21 @@ function ProduccionDespieces() {
           onClose={() => setCsvImportPlan(null)}
           onChange={setCsvGroupField}
           onCreate={createCsvProjects}
+        />
+      ) : null}
+      {fotoOpen ? (
+        <ImportarFotoModal
+          onClose={() => setFotoOpen(false)}
+          onUsar={(lista) => {
+            setPieces((current) => {
+              const vacias = current.every((p) => !number(p.largo_mm) && !number(p.ancho_mm));
+              const base = vacias ? [] : current;
+              return [...base, ...lista.map((p, i) => ({ ...p, codigo_pieza: String(base.length + i + 1) }))];
+            });
+            setFotoOpen(false);
+            setStep(2);
+            notify(`${lista.length} piezas importadas desde la foto. Revísalas y pulsa Ctrl+Enter para optimizar.`);
+          }}
         />
       ) : null}
       {pasteOpen ? (

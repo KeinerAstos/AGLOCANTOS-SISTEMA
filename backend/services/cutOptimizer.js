@@ -1,15 +1,36 @@
 const legacy = require('./cutOptimizerLegacy');
 const intensive = require('./cutOptimizerV2Core');
+const { buildCutPlan } = require('./cutPlan');
 
 function number(value, fallback = 0) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+// Una distribución solo sirve en el taller si se puede cortar con sierra escuadradora (guillotina pura):
+// se anota en cada lámina el plan de cortes y se prefiere siempre una solución realizable.
+function anotarCortes(solution, project) {
+  const proyecto = intensive.normalizeProject(project);
+  (solution.boards || []).forEach((board) => {
+    try { board.cutPlan = buildCutPlan(board, proyecto, { retalMinLargo: proyecto.retalMinLargo, retalMinAncho: proyecto.retalMinAncho }); }
+    catch (error) { board.cutPlan = null; }
+  });
+  solution.summary = {
+    ...(solution.summary || {}),
+    guillotine: (solution.boards || []).every((b) => b.cutPlan && b.cutPlan.guillotine),
+    cutSteps: (solution.boards || []).reduce((n, b) => n + (b.cutPlan ? b.cutPlan.steps.length : 0), 0),
+  };
+  return solution;
+}
+
 function compareSolutions(a, b) {
   const ar = number(a?.summary?.rejectedCount, 999999);
   const br = number(b?.summary?.rejectedCount, 999999);
   if (ar !== br) return ar - br;
+
+  const ag = a?.summary?.guillotine ? 0 : 1;
+  const bg = b?.summary?.guillotine ? 0 : 1;
+  if (ag !== bg) return ag - bg;
 
   const ab = number(a?.summary?.boardCount, 999999);
   const bb = number(b?.summary?.boardCount, 999999);
@@ -82,6 +103,7 @@ function optimizeCutPlan(pieces, project) {
     ...candidateList(intensiveResult, 'V2_INTENSIVO'),
   ];
 
+  candidates.forEach((candidate) => anotarCortes(candidate, project));
   candidates.sort(compareSolutions);
 
   const unique = [];
