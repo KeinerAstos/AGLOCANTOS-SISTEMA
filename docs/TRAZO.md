@@ -70,10 +70,44 @@ Tiempo de búsqueda del optimizador: `OPTIMIZADOR_MS` (por defecto 3500 ms).
 
 ## Atajos de teclado
 
-Ctrl+K buscar módulo · Alt+1…9 ir a módulo · / buscador · ? ayuda · Esc cerrar · Alt+T tema · Ctrl+Enter acción principal · Ctrl+S guardar ·
+Ctrl+K buscar módulo · Alt+1…9 ir a módulo (Alt+1 = Ventas diarias) · / buscador · ? ayuda · Esc cerrar · Alt+T tema · **Ctrl+B contraer/expandir el menú** · Ctrl+Enter acción principal · Ctrl+S guardar ·
+Ventas diarias y Venta a crédito: **F2** buscar producto · ↑ ↓ + Enter elegir · Enter cantidad → precio → agregar · Esc cerrar producto · **F9** (o Ctrl+Enter) cobrar.
+Facturas canceladas: en el detalle, ↑ ↓ factura anterior/siguiente · Esc cerrar.
 Optimizador: Alt+←/→ paso, Alt+N pieza nueva, Alt+F foto, C cortes, R retales, + − 0 zoom, [ ] lámina.
 
+## Pasar a producción (checklist)
+
+Los cambios de esta rama tocan la base de datos. En el servidor de producción, **en este orden** (desde la raíz del repo, con el `.env` de producción):
+
+1. **Respaldar la base** antes de cualquier cambio.
+2. **Inventario negativo en venta rápida** (los triggers de facturada y crédito ya estaban; ahora también venta rápida):
+   `node backend/scripts/permitir_stock_negativo_db.js` — guarda un respaldo de los triggers en `backups/` y los recrea. Sin este paso, la venta rápida sigue rechazando "Stock insuficiente en la bodega seleccionada" y no descuenta los lotes sin entradas registradas.
+3. **Visor 3D de la tienda**: si las tablas del catálogo ya existen, basta con
+   `ALTER TABLE catalogo_productos ADD COLUMN IF NOT EXISTS modelo_3d LONGTEXT NULL;`
+   (en una base nueva, correr `backend/migrations/20261217_catalogo.sql` completo).
+4. **Cargar la colección 2027** (14 muebles con fotos, plano de medidas, precio público y modelo 3D):
+   `node backend/scripts/sembrar_catalogo_canva.js backend/scripts/datos/catalogo_canva_2027`
+   Copia las imágenes a `backend/storage/catalogo/`. Se puede repetir: si el mueble ya existe, lo actualiza.
+5. **Instalar dependencias del frontend** (se agregó `three@0.170.0`): `cd frontend && npm install && npm run build`.
+6. **Reiniciar el backend** (hay rutas nuevas o cambiadas: `/facturas_historial/mensual`, `catalogo_publico.js`).
+7. **Configurar el WhatsApp de la tienda** en *Catálogo de muebles → configuración* (clave `whatsapp`); sin él no aparecen los botones de cotizar.
+8. **No usar** en producción `backend/migrations/20261217_produccion_despieces_local.sql` si las tablas `produccion_despiece*` ya existen: es solo para montar una base local (estructura deducida del código).
+
+## Estado del repositorio
+
+- Rama `trazo` subida a GitHub (`origin/trazo`) el 17-dic-2026; `main` sin cambios. Para integrarla: pull request de `trazo` a `main`.
+- No se suben (están en `.gitignore`): `.env`, `backups/`, `backend/storage/` (copia de trabajo de las imágenes; las originales están en `backend/scripts/datos/catalogo_canva_2027/`), `node_modules`, `frontend/dist`.
+- La clave del usuario de prueba no está en el repo: se crea con `crear_usuario.js` y una clave propia.
+- El proyecto del lector (`lector_cortes`) vive aparte y no es un repositorio git.
+
+## Notas de la base local de pruebas
+
+- Base `insumosjyk` en XAMPP, con datos **de ejemplo** creados solo para probar: 8 productos (melaminas, cantos, bisagras…), 8 clientes, ~90 facturas pagadas (números 5000–5079 y 7771–7802, algunas con fecha futura de diciembre de 2026), ventas a crédito y lotes en negativo. Nada de esto existe en producción.
+
 ## Pendiente
+- Fotos de la tienda en mejor resolución: el enlace de Canva dejó exportar una sola vez (~800 px). Con el diseño compartido con permiso de descarga se pueden reemplazar en `backend/scripts/datos/catalogo_canva_2027/` y volver a correr el script de carga.
+- Unidad de medida por producto (m, láminas, cajas): hoy todo se muestra en "un.".
 - Subir el servicio Lector a la nube (contenedor) cuando se decida.
-- Tests automáticos del plan de cortes (`cutPlan.js`) y de la ruta `lector_foto.js`.
-- Revisar contraste del tema claro en los módulos poco usados (catálogo, inversiones).
+- Tests automáticos del plan de cortes (`cutPlan.js`), de la ruta `lector_foto.js` y del punto de venta.
+- Avisos de lint que ya existían: carga de proyectos en `ProduccionDespieces.jsx`, variables sin uso en `DespieceSketchCut.jsx`, `export const MODULOS` en `AtajosTeclado.jsx`.
+- Revisar contraste del tema claro en los módulos poco usados (catálogo admin, inversiones).
