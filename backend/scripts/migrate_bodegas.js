@@ -654,10 +654,8 @@ async function main() {
         WHERE id_bodega = NEW.id_bodega
           AND id_lote = NEW.id_lote;
 
-        IF NEW.cantidad_venta > disponible THEN
-          SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Stock insuficiente en la bodega seleccionada';
-        END IF;
+        -- STR permite inventario negativo mientras se cargan las entradas historicas.
+        -- No se bloquea la venta rapida por saldo insuficiente.
       END
       `
     );
@@ -670,11 +668,13 @@ async function main() {
       AFTER INSERT ON ventas
       FOR EACH ROW
       BEGIN
-        UPDATE existencias_bodega
-        SET cantidad_actual = cantidad_actual - NEW.cantidad_venta,
-            saldo_historico = 0
-        WHERE id_bodega = NEW.id_bodega
-          AND id_lote = NEW.id_lote;
+        INSERT INTO existencias_bodega
+          (id_bodega, id_lote, cantidad_actual, saldo_historico)
+        VALUES
+          (NEW.id_bodega, NEW.id_lote, -NEW.cantidad_venta, 0)
+        ON DUPLICATE KEY UPDATE
+          cantidad_actual = cantidad_actual - NEW.cantidad_venta,
+          saldo_historico = 0;
 
         INSERT INTO movimientos_inventario
           (

@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
 
 import Login from "./pages/Login";
 import Registro from "./pages/Registro";
@@ -6,7 +6,6 @@ import CatalogoInicio from "./pages/CatalogoInicio";
 import CatalogoPublico from "./pages/CatalogoPublico";
 import ProductoPublico from "./pages/ProductoPublico";
 import CatalogoAdmin from "./pages/CatalogoAdmin";
-import Dashboard from "./pages/Dashboard";
 import VentasDiarias from "./pages/VentasDiarias";
 import Inventario from "./pages/Inventario";
 import Lotes from "./pages/Lotes";
@@ -66,7 +65,7 @@ const router = createBrowserRouter([
         children: [
           {
             index: true,
-            element: <Dashboard />,
+            element: <Navigate to="ventas" replace />,   // sin dashboard: se entra directo a Ventas diarias
           },
           {
             path: "ventas",

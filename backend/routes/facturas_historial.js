@@ -203,6 +203,47 @@ router.get('/resumen', async (req, res) => {
   }
 });
 
+// Totales por mes para la gráfica de tendencia. Con año: los 12 meses de ese año; sin año: los últimos 12 meses.
+// Respeta el campo de fecha (pago / venta) y la búsqueda, pero no el filtro de mes (la gráfica muestra el año).
+router.get('/mensual', async (req, res) => {
+  try {
+    const filters = buildInvoiceFilters({ ...req.query, month: 'todos' }, true);
+    const where = [...filters.where];
+    if (!filters.year) {
+      where.push(`${filters.column} >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 11 MONTH)`);
+    }
+
+    const [rows] = await dbPromise.query(`
+      SELECT
+        DATE_FORMAT(${filters.column}, '%Y-%m') AS mes,
+        COUNT(DISTINCT CONCAT_WS('-', fc.id_cliente, fc.id_factura)) AS facturas,
+        COALESCE(SUM(fc.precio_venta * fc.cantidad), 0) AS total,
+        COALESCE(SUM((fc.precio_venta - COALESCE(l.precio_compra, 0)) * fc.cantidad), 0) AS ganancia
+      FROM facturas_c AS fc
+      LEFT JOIN clientes AS c ON c.id_cliente = fc.id_cliente
+      LEFT JOIN lotes AS l ON l.id_lote = fc.id_lote
+      WHERE ${where.join(' AND ')}
+      GROUP BY mes
+      ORDER BY mes
+    `, filters.params);
+
+    return res.json({
+      success: true,
+      year: filters.year,
+      data: rows.map((row) => ({
+        mes: row.mes,
+        facturas: Number(row.facturas || 0),
+        total: Number(row.total || 0),
+        ganancia: Number(row.ganancia || 0),
+      })),
+    });
+  } catch (error) {
+    const status = error.message.includes('no es válido') ? 400 : 500;
+    console.error('Error consultando ventas mensuales:', error);
+    return res.status(status).json({ success: false, message: error.message || 'No fue posible consultar la tendencia.' });
+  }
+});
+
 router.get('/facturas', async (req, res) => {
   try {
     const { limit, page, offset } = getPagination(req, 15, 100);

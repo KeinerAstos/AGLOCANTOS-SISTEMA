@@ -9,6 +9,8 @@ function safeString(value, max = 180) {
 }
 
 function numberOrNull(value) {
+  // Number(null) y Number('') dan 0: sin esto un producto sin precio promocional salía con promoción de $0
+  if (value === null || value === undefined || value === '') return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }

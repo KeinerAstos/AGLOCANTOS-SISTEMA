@@ -5,7 +5,8 @@ import colorsys, re, sys
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "src"
-ARCHIVOS = ["index.css", "App.css", "catalogo-admin.css", "catalogo-publico.css", "produccion-despieces.css",
+# catalogo-publico.css NO va: la tienda pública ya es clara por diseño y al invertirla quedaba texto oscuro sobre fondo oscuro
+ARCHIVOS = ["index.css", "App.css", "catalogo-admin.css", "produccion-despieces.css",
             "ventas-operacion-v2.css", "styles/Clientes.css"]
 PROPS = re.compile(r"^(background(-color|-image)?|color|border(-top|-right|-bottom|-left)?(-color)?|outline(-color)?|"
                    r"box-shadow|text-shadow|fill|stroke|caret-color|accent-color|--[\w-]*(bg|surface|border|text|color)[\w-]*)$")

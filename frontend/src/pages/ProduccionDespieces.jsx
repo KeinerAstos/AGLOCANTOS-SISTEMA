@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../api/client.js";
 import "../produccion-despieces.css";
+import "../styles/optimizador.css";
 import ImportarFotoModal from "../components/ImportarFotoModal.jsx";
 import PlanoLamina, { SecuenciaCortes, useControlesPlano } from "../components/PlanoLamina.jsx";
 
@@ -135,25 +136,67 @@ function cantoDescription(piece = {}) {
   return active.map(([side, value]) => `${side} ${value === "RIGIDO" ? "Rígido" : "Flexible"}`).join(" · ");
 }
 
+const CANTO_TEXTO = { NINGUNO: "Sin canto", FLEXIBLE: "Flexible", RIGIDO: "Rígido" };
+
+// Editor visual de canto: la pieza dibujada a escala (largo × ancho); clic en un borde cambia su canto
+// (sin canto -> flexible -> rígido) y clic en el centro cambia los cuatro a la vez. También con teclado.
 function CantoSelector({ piece, onChange }) {
+  const L = number(piece.largo_mm) || 600;
+  const A = number(piece.ancho_mm) || 400;
+  const escala = Math.min(60 / L, 30 / A);
+  const w = Math.max(24, L * escala);
+  const h = Math.max(12, A * escala);
+  const x0 = (78 - w) / 2;
+  const y0 = (44 - h) / 2;
+  const bordes = {
+    canto_largo_1: [x0, y0, x0 + w, y0],
+    canto_largo_2: [x0, y0 + h, x0 + w, y0 + h],
+    canto_ancho_1: [x0, y0, x0, y0 + h],
+    canto_ancho_2: [x0 + w, y0, x0 + w, y0 + h],
+  };
+  const estados = CANTO_FIELDS.map(([field]) => normalizeCanto(piece[field]));
+  const todosIguales = estados.every((s) => s === estados[0]);
+  const cambiarTodos = () => {
+    const siguiente = todosIguales ? nextCanto(estados[0]) : "FLEXIBLE";
+    CANTO_FIELDS.forEach(([field]) => onChange(field, siguiente));
+  };
+  // solo los bordes con canto: "L1 F · A1 R"; si los cuatro son iguales, "4 × Flexible"
+  const activos = CANTO_FIELDS.map(([, corto], i) => [corto, estados[i]]).filter(([, s]) => s !== "NINGUNO");
+  const resumen = !activos.length
+    ? "Sin canto"
+    : activos.length === 4 && todosIguales
+      ? `4 × ${CANTO_TEXTO[estados[0]]}`
+      : activos.map(([corto, s]) => `${corto} ${cantoShort(s)}`).join(" · ");
+  const conTeclado = (accion) => (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); accion(); }
+  };
+
   return (
-    <div className="canto-selector" role="group" aria-label="Canto / madecanto">
-      {CANTO_FIELDS.map(([field, shortLabel, longLabel]) => {
-        const state = normalizeCanto(piece[field]);
-        return (
-          <button
-            type="button"
-            key={field}
-            className={`canto-box state-${state.toLowerCase()}`}
-            onClick={() => onChange(field, nextCanto(state))}
-            title={`${longLabel}: ${state === "NINGUNO" ? "Sin canto" : state === "FLEXIBLE" ? "Flexible" : "Rígido"}. Clic para cambiar.`}
-            aria-label={`${longLabel}: ${state}`}
-          >
-            <span>{shortLabel}</span>
-            <i />
-          </button>
-        );
-      })}
+    <div className="canto-visual" role="group" aria-label={`Canto de la pieza: ${resumen}`}>
+      <svg viewBox="0 0 78 44" width="78" height="44">
+        <rect x={x0} y={y0} width={w} height={h} className="canto-visual-pieza" rx="1.5"
+              onClick={cambiarTodos} role="button" tabIndex={0} onKeyDown={conTeclado(cambiarTodos)}
+              aria-label="Cambiar los cuatro cantos a la vez">
+          <title>Clic: cambiar los 4 cantos a la vez</title>
+        </rect>
+        {CANTO_FIELDS.map(([field, corto, largo], i) => {
+          const [xa, ya, xb, yb] = bordes[field];
+          const estado = estados[i];
+          const cambiar = () => onChange(field, nextCanto(estado));
+          return (
+            <g key={field}>
+              <line x1={xa} y1={ya} x2={xb} y2={yb} className={`canto-visual-borde state-${estado.toLowerCase()}`} />
+              {/* zona de clic de 10 px alrededor del borde (más fácil de acertar que la línea) */}
+              <rect x={ya === yb ? xa : xa - 5} y={ya === yb ? ya - 5 : ya} width={ya === yb ? xb - xa : 10} height={ya === yb ? 10 : yb - ya}
+                    className="canto-visual-zona" onClick={cambiar} rx="3"
+                    role="button" tabIndex={0} onKeyDown={conTeclado(cambiar)} aria-label={`${largo}: ${CANTO_TEXTO[estado]}. Cambiar`}>
+                <title>{`${largo} (${corto}): ${CANTO_TEXTO[estado]} · clic para cambiar`}</title>
+              </rect>
+            </g>
+          );
+        })}
+      </svg>
+      <small className={resumen === "Sin canto" ? "is-vacio" : ""}>{resumen}</small>
     </div>
   );
 }
@@ -742,6 +785,66 @@ function ProduccionDespieces() {
     [pieces]
   );
 
+  // lámina útil (sin el margen exterior) para avisar antes de optimizar qué piezas no caben
+  const laminaUtil = {
+    largo: number(project.lamina_largo_mm) - 2 * number(project.margen_mm),
+    ancho: number(project.lamina_ancho_mm) - 2 * number(project.margen_mm),
+  };
+  const problemaPieza = (piece) => {
+    const L = number(piece.largo_mm);
+    const A = number(piece.ancho_mm);
+    if (!L || !A) return { tipo: "vacia", texto: "Faltan medidas" };
+    if (L < 0 || A < 0) return { tipo: "grande", texto: "Medidas negativas" };
+    if (!(Math.floor(number(piece.cantidad)) >= 1)) return { tipo: "vacia", texto: "Cantidad en 0" };
+    const gira = Boolean(piece.rotar) && piece.veta !== "FIJA";
+    const cabe = (L <= laminaUtil.largo && A <= laminaUtil.ancho) || (gira && L <= laminaUtil.ancho && A <= laminaUtil.largo);
+    if (!cabe) {
+      return {
+        tipo: "grande",
+        texto: `No cabe en la lámina útil (${fmt(laminaUtil.largo, 0)} × ${fmt(laminaUtil.ancho, 0)} mm)${!gira && L <= laminaUtil.ancho && A <= laminaUtil.largo ? ": cabría girada" : ""}`,
+      };
+    }
+    return null;
+  };
+  const problemas = pieces.map(problemaPieza);
+  const piezasQueNoCaben = problemas.filter((p) => p?.tipo === "grande").length;
+  const piezasIncompletas = problemas.filter((p) => p?.tipo === "vacia").length;
+
+  // metros de canto por tipo (largo de cada borde con canto × cantidad)
+  const metrosCanto = useMemo(() => {
+    const t = { FLEXIBLE: 0, RIGIDO: 0 };
+    pieces.forEach((p) => {
+      const q = Math.max(0, Math.floor(number(p.cantidad)));
+      const L = number(p.largo_mm);
+      const A = number(p.ancho_mm);
+      [["canto_largo_1", L], ["canto_largo_2", L], ["canto_ancho_1", A], ["canto_ancho_2", A]].forEach(([campo, medida]) => {
+        const estado = normalizeCanto(p[campo] ?? parseCantoSerialized(p.canto)[campo.replace("canto_largo_", "L").replace("canto_ancho_", "A")]);
+        if (estado !== "NINGUNO") t[estado] += medida * q;
+      });
+    });
+    return { flexible: t.FLEXIBLE / 1000, rigido: t.RIGIDO / 1000 };
+  }, [pieces]);
+
+  // totales de la orden de producción (paso 4)
+  const orden = useMemo(() => {
+    const boards = result?.boards || [];
+    return {
+      laminas: boards.length,
+      cortes: boards.reduce((t, b) => t + (b.cutPlan?.steps?.length || 0), 0),
+      metrosCorte: boards.reduce((t, b) => t + number(b.cutPlan?.totalCutLengthMm), 0) / 1000,
+      retales: boards.reduce((t, b) => t + (b.cutPlan?.reusable?.length || 0), 0),
+      areaRetales: boards.reduce((t, b) => t + (b.cutPlan?.reusable || []).reduce((s, r) => s + number(r.areaM2), 0), 0),
+    };
+  }, [result]);
+
+  const duplicatePiece = (index) => {
+    setPieces((current) => {
+      const original = current[index];
+      const copia = { ...original, id_pieza: null, codigo_pieza: `${original.codigo_pieza || index + 1}-B` };
+      return [...current.slice(0, index + 1), copia, ...current.slice(index + 1)];
+    });
+  };
+
   const currentBoard = result?.boards?.[boardIndex] || null;
   const currentSelectedPiece = currentBoard?.placements?.find((piece) => piece.instanceId === selectedPiece) || null;
 
@@ -1138,7 +1241,7 @@ function ProduccionDespieces() {
     }
   };
 
-  const useAlternative = (alternative) => {
+  const elegirAlternativa = (alternative) => {
     setResult({
       strategy: alternative.strategy,
       strategyLabel: alternative.strategyLabel,
@@ -1271,11 +1374,22 @@ function ProduccionDespieces() {
                 </div>
               </div>
 
-              <div className="production-piece-summary"><article><span>Referencias</span><strong>{pieces.length}</strong></article><article><span>Piezas</span><strong>{totalUnits}</strong></article><article><span>Área piezas</span><strong>{fmt(estimatedArea / 1000000, 2)} m²</strong></article><article><span>Lámina</span><strong>{fmt(project.lamina_largo_mm, 0)} × {fmt(project.lamina_ancho_mm, 0)}</strong></article></div>
+              <div className="production-piece-summary opt-resumen">
+                <article><span>Referencias</span><strong>{pieces.length}</strong></article>
+                <article><span>Piezas</span><strong>{totalUnits}</strong></article>
+                <article><span>Área piezas</span><strong>{fmt(estimatedArea / 1000000, 2)} m²</strong><small>≈ {fmt(Math.ceil((estimatedArea / Math.max(1, laminaUtil.largo * laminaUtil.ancho)) * 10) / 10, 1)} láminas mínimo</small></article>
+                <article><span>Canto flexible</span><strong>{fmt(metrosCanto.flexible, 1)} m</strong></article>
+                <article><span>Canto rígido</span><strong>{fmt(metrosCanto.rigido, 1)} m</strong></article>
+                <article className={piezasQueNoCaben ? "is-alerta" : piezasIncompletas ? "is-aviso" : "is-ok"}>
+                  <span>Revisión</span>
+                  <strong>{piezasQueNoCaben ? `${piezasQueNoCaben} no caben` : piezasIncompletas ? `${piezasIncompletas} incompletas` : "Todo listo"}</strong>
+                  <small>Lámina útil {fmt(laminaUtil.largo, 0)} × {fmt(laminaUtil.ancho, 0)} mm</small>
+                </article>
+              </div>
 
-              <div className="canto-helpbar">
-                <div><strong>CANTO / MADECANTO</strong><span>Orden: 2 largos y luego 2 anchos.</span></div>
-                <div className="canto-helpbar-legend"><span><i className="empty" /> Sin canto</span><span><i className="flexible" /> Flexible</span><span><i className="rigid" /> Rígido</span><small>Cada clic cambia el estado.</small></div>
+              <div className="canto-helpbar opt-ayuda-canto">
+                <div><strong>CANTO</strong><span>Clic en un borde de la pieza para cambiarlo · clic en el centro cambia los 4.</span></div>
+                <div className="canto-helpbar-legend"><span><i className="opt-l empty" /> Sin canto</span><span><i className="opt-l flexible" /> Flexible</span><span><i className="opt-l rigid" /> Rígido</span><small>L = lados largos · A = lados anchos</small></div>
               </div>
 
               <div className="production-piece-table-wrap">
@@ -1283,28 +1397,131 @@ function ProduccionDespieces() {
                   <thead><tr><th>#</th><th>Código</th><th>Descripción</th><th>Largo mm</th><th>Ancho mm</th><th>Cant.</th><th>Veta</th><th>Girar</th><th className="canto-column-head"><span>Canto / Madecanto</span><small>L1 · L2 · A1 · A2</small></th><th /></tr></thead>
                   <tbody>
                     {pieces.map((piece, index) => (
-                      <tr key={`${piece.id_pieza || "new"}-${index}`}>
+                      <tr key={`${piece.id_pieza || "new"}-${index}`} className={problemas[index] ? `opt-fila-${problemas[index].tipo}` : ""}>
                         <td>{String(index + 1).padStart(2, "0")}</td>
                         <td><input value={piece.codigo_pieza || ""} onChange={(e) => setPieceField(index, "codigo_pieza", e.target.value)} /></td>
-                        <td><input value={piece.descripcion || ""} onChange={(e) => setPieceField(index, "descripcion", e.target.value)} placeholder="Nombre de la pieza" /></td>
+                        <td>
+                          <input value={piece.descripcion || ""} onChange={(e) => setPieceField(index, "descripcion", e.target.value)} placeholder="Nombre de la pieza" />
+                          {problemas[index] ? <small className={`opt-aviso is-${problemas[index].tipo}`}>{problemas[index].tipo === "grande" ? "⚠ " : ""}{problemas[index].texto}</small> : null}
+                        </td>
                         <td><input type="number" step="0.1" value={piece.largo_mm} onChange={(e) => setPieceField(index, "largo_mm", e.target.value)} /></td>
                         <td><input type="number" step="0.1" value={piece.ancho_mm} onChange={(e) => setPieceField(index, "ancho_mm", e.target.value)} /></td>
                         <td><input type="number" min="1" value={piece.cantidad} onChange={(e) => setPieceField(index, "cantidad", e.target.value)} /></td>
                         <td><select value={piece.veta || "LIBRE"} onChange={(e) => setPieceField(index, "veta", e.target.value)}><option value="LIBRE">Libre</option><option value="FIJA">Fija</option></select></td>
                         <td className="center"><input type="checkbox" checked={Boolean(piece.rotar)} disabled={piece.veta === "FIJA"} onChange={(e) => setPieceField(index, "rotar", e.target.checked)} /></td>
                         <td className="canto-cell"><CantoSelector piece={piece} onChange={(field, value) => setPieceField(index, field, value)} /></td>
-                        <td><button type="button" className="remove" onClick={() => removePiece(index)}>×</button></td>
+                        <td>
+                          <div className="opt-fila-acciones">
+                            <button type="button" className="opt-duplicar" onClick={() => duplicatePiece(index)} title="Duplicar fila" aria-label={`Duplicar ${piece.codigo_pieza || index + 1}`}>⧉</button>
+                            <button type="button" className="remove" onClick={() => removePiece(index)} title="Quitar fila" aria-label={`Quitar ${piece.codigo_pieza || index + 1}`}>×</button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
 
-              <div className="production-form-actions"><button type="button" className="secondary" onClick={() => setStep(1)}>← Proyecto</button><button type="button" className="secondary" data-atajo="guardar" onClick={save} disabled={Boolean(busy)}>{busy === "save" ? "Guardando..." : "Guardar borrador"}</button><button type="button" className="primary optimize" data-atajo="principal" onClick={optimize} disabled={Boolean(busy)}>{busy === "optimize" ? "Calculando alternativas..." : "Optimizar despiece"}</button></div>
+              <div className="production-form-actions opt-barra-fija">
+                <div className="opt-barra-info">
+                  <strong>{totalUnits} piezas · {fmt(estimatedArea / 1000000, 2)} m²</strong>
+                  <span className={piezasQueNoCaben ? "is-alerta" : ""}>
+                    {piezasQueNoCaben ? `${piezasQueNoCaben} referencia(s) no caben en la lámina` : `Canto: ${fmt(metrosCanto.flexible, 1)} m flexible · ${fmt(metrosCanto.rigido, 1)} m rígido`}
+                  </span>
+                </div>
+                <button type="button" className="secondary" onClick={() => setStep(1)}>← Proyecto</button>
+                <button type="button" className="secondary" data-atajo="guardar" onClick={save} disabled={Boolean(busy)}>{busy === "save" ? "Guardando..." : "Guardar borrador"}</button>
+                <button type="button" className="primary optimize" data-atajo="principal" onClick={optimize} disabled={Boolean(busy)} title="Ctrl+Enter">{busy === "optimize" ? "Calculando alternativas..." : "Optimizar despiece →"}</button>
+              </div>
             </section>
           ) : null}
 
-          {step >= 3 ? (
+          {step === 4 ? (
+            !result ? (
+              <section className="production-card opt-orden-vacia">
+                <h3>Todavía no hay orden de producción</h3>
+                <p>Optimiza el despiece para generar las láminas, los cortes y el listado del taller.</p>
+                <button type="button" className="primary" onClick={() => setStep(2)}>Ir a las piezas</button>
+              </section>
+            ) : (
+              <section className="opt-orden">
+                <div className="production-card opt-orden-cabeza">
+                  <div>
+                    <span className="opt-kicker">Orden de producción · {project.codigo || "sin código"}</span>
+                    <h3>{project.nombre || "Proyecto sin nombre"}</h3>
+                    <p>{project.cliente || "Sin cliente"} · {project.material || "Material"} {fmt(project.espesor_mm)} mm · lámina {fmt(project.lamina_largo_mm, 0)} × {fmt(project.lamina_ancho_mm, 0)} mm</p>
+                  </div>
+                  <span className={`opt-estado is-${String(project.estado || "").toLowerCase()}`}>{project.estado === "APROBADO" ? "✓ Aprobado" : project.estado === "OPTIMIZADO" ? "Optimizado · por aprobar" : project.estado || "Borrador"}</span>
+                  <div className="opt-orden-acciones">
+                    <button type="button" className="opt-btn-aprobar" onClick={approve} disabled={Boolean(busy) || project.estado === "APROBADO"}>{busy === "approve" ? "Aprobando..." : project.estado === "APROBADO" ? "✓ Aprobado para producción" : "Aprobar para producción"}</button>
+                    <button type="button" className="opt-btn" onClick={() => downloadPdf("color")} disabled={Boolean(busy)}>{busy === "pdf-color" ? "Generando…" : "PDF a color"}</button>
+                    <button type="button" className="opt-btn" onClick={() => downloadPdf("bn")} disabled={Boolean(busy)}>{busy === "pdf-bn" ? "Generando…" : "PDF B/N"}</button>
+                    <button type="button" className="opt-btn" onClick={() => window.print()}>Imprimir</button>
+                  </div>
+                </div>
+
+                <div className="opt-orden-kpis">
+                  <article className="is-principal"><span>Láminas a cortar</span><strong>{orden.laminas}</strong><small>{project.material || "Material"} {fmt(project.espesor_mm)} mm</small></article>
+                  <article><span>Piezas</span><strong>{result.summary?.pieceCount ?? totalUnits}</strong><small>{result.summary?.rejectedCount ? `${result.summary.rejectedCount} sin ubicar` : "todas ubicadas"}</small></article>
+                  <article><span>Aprovechamiento</span><strong>{fmt(result.summary?.efficiencyPct)} %</strong><i className="opt-barrita"><b style={{ width: `${Math.min(100, number(result.summary?.efficiencyPct))}%` }} /></i></article>
+                  <article><span>Cortes</span><strong>{orden.cortes}</strong><small>{fmt(orden.metrosCorte, 1)} m de corte</small></article>
+                  <article><span>Retales aprovechables</span><strong>{orden.retales}</strong><small>{fmt(orden.areaRetales, 2)} m²</small></article>
+                  <article><span>Canto flexible</span><strong>{fmt(metrosCanto.flexible, 1)} m</strong><small>compra sugerida {fmt(Math.ceil(metrosCanto.flexible * 1.1), 0)} m (+10 %)</small></article>
+                  <article><span>Canto rígido</span><strong>{fmt(metrosCanto.rigido, 1)} m</strong><small>compra sugerida {fmt(Math.ceil(metrosCanto.rigido * 1.1), 0)} m (+10 %)</small></article>
+                </div>
+
+                {result.rejected?.length ? <div className="production-warning"><strong>Piezas sin ubicar</strong><span>{result.rejected.map((piece) => `${piece.codigo} (${piece.width}×${piece.height})`).join(", ")}</span></div> : null}
+
+                <div className="opt-orden-grid">
+                  <div className="production-card">
+                    <div className="opt-seccion"><h4>Láminas</h4><small>Clic para ver el plano y la secuencia de cortes</small></div>
+                    <div className="opt-miniaturas">
+                      {(result.boards || []).map((board, i) => {
+                        const W = number(project.lamina_largo_mm, 2440);
+                        const H = number(project.lamina_ancho_mm, 1830);
+                        const usada = (board.placements || []).reduce((t, pz) => t + number(pz.width) * number(pz.height), 0);
+                        return (
+                          <button type="button" key={board.index || i} className="opt-mini" onClick={() => { setBoardIndex(i); setSelectedPiece(null); setStep(3); }}>
+                            <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                              <rect x="0" y="0" width={W} height={H} className="opt-mini-lamina" />
+                              {(board.placements || []).map((pz, k) => (
+                                <rect key={pz.instanceId || k} x={pz.x} y={pz.y} width={pz.width} height={pz.height}
+                                      className={`opt-mini-pieza tono-${colorIndexForCode(pz.codigo, 8)}`} />
+                              ))}
+                            </svg>
+                            <span><strong>Lámina {i + 1}</strong><small>{board.placements?.length || 0} piezas · {board.cutPlan?.steps?.length || 0} cortes · {fmt((usada / (W * H)) * 100, 0)} %</small></span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="production-card">
+                    <div className="opt-seccion"><h4>Listado de piezas</h4><small>{pieces.length} referencias · {totalUnits} piezas</small></div>
+                    <div className="production-piece-table-wrap">
+                      <table className="opt-tabla-orden">
+                        <thead><tr><th>Código</th><th>Descripción</th><th>Medida (mm)</th><th>Cant.</th><th>Veta</th><th>Canto</th></tr></thead>
+                        <tbody>
+                          {pieces.map((pz, i) => (
+                            <tr key={`${pz.codigo_pieza}-${i}`}>
+                              <td><strong>{pz.codigo_pieza}</strong></td>
+                              <td>{pz.descripcion}</td>
+                              <td className="is-num">{fmt(pz.largo_mm, 1)} × {fmt(pz.ancho_mm, 1)}</td>
+                              <td className="is-num">{fmt(pz.cantidad, 0)}</td>
+                              <td>{pz.veta === "FIJA" ? "Fija" : "Libre"}</td>
+                              <td><small>{cantoDescription(pz)}</small></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )
+          ) : null}
+
+          {step === 3 ? (
             <section className="production-results-layout">
               <div className="production-results-main">
                 <div className="production-result-kpis">
@@ -1315,9 +1532,19 @@ function ProduccionDespieces() {
                   <article><span>Corte estimado</span><strong>{fmt(number(result?.summary?.cutLengthMmEstimated) / 1000, 1)} m</strong><small>Referencia operativa</small></article>
                 </div>
 
-                {alternatives.length > 1 ? (
-                  <div className="production-alternatives"><span>ALTERNATIVAS CALCULADAS</span><div>{alternatives.map((alternative) => <button type="button" key={alternative.strategy} className={result?.strategy === alternative.strategy ? "active" : ""} onClick={() => useAlternative(alternative)}><strong>{alternative.strategyLabel}</strong><small>{alternative.summary.boardCount} láminas · {fmt(alternative.summary.efficiencyPct)}%</small></button>)}</div></div>
-                ) : null}
+                {alternatives.length > 1 ? (() => {
+                  // la mejor: menos láminas y, a igual número, más aprovechamiento
+                  const mejor = [...alternatives].sort((a, b) => a.summary.boardCount - b.summary.boardCount || b.summary.efficiencyPct - a.summary.efficiencyPct)[0];
+                  return (
+                    <div className="production-alternatives opt-alternativas"><span>ALTERNATIVAS CALCULADAS · elige la que prefieras</span><div>{alternatives.map((alternative) => (
+                      <button type="button" key={alternative.strategy} className={result?.strategy === alternative.strategy ? "active" : ""} onClick={() => elegirAlternativa(alternative)} aria-pressed={result?.strategy === alternative.strategy}>
+                        <strong>{alternative.strategyLabel}{alternative.strategy === mejor.strategy ? <em>Recomendada</em> : null}</strong>
+                        <small>{alternative.summary.boardCount} láminas · {fmt(alternative.summary.efficiencyPct)} % aprovechado</small>
+                        <i className="opt-barrita"><b style={{ width: `${Math.min(100, number(alternative.summary.efficiencyPct))}%` }} /></i>
+                      </button>
+                    ))}</div></div>
+                  );
+                })() : null}
 
                 {result?.rejected?.length ? <div className="production-warning"><strong>Piezas que no caben</strong><span>{result.rejected.map((piece) => `${piece.codigo} (${piece.width}×${piece.height})`).join(", ")}</span></div> : null}
 
@@ -1335,7 +1562,7 @@ function ProduccionDespieces() {
 
                 {currentBoard?.cutPlan ? <SecuenciaCortes board={currentBoard} index={boardIndex} /> : <div className="production-card cut-sequence"><span>CORTES SUGERIDOS</span><h3>Lámina {boardIndex + 1}</h3><div><strong>Verticales</strong><p>{currentBoard?.cuts?.verticalCuts?.length ? currentBoard.cuts.verticalCuts.map((value) => `${Math.round(value)} mm`).join(" · ") : "Sin líneas internas"}</p></div><div><strong>Horizontales</strong><p>{currentBoard?.cuts?.horizontalCuts?.length ? currentBoard.cuts.horizontalCuts.map((value) => `${Math.round(value)} mm`).join(" · ") : "Sin líneas internas"}</p></div><small>Secuencia orientativa. Debe validarse con la máquina, estabilidad y veta antes de ejecutar.</small></div>}
 
-                <div className="production-card approval-card"><span>04 · PRODUCCIÓN Y PDF</span><h3>{project.estado === "APROBADO" ? "Aprobado" : "Listo para revisar"}</h3><p>Cuando confirmes el resultado, congela esta revisión y descarga el PDF operativo con el estilo que necesites.</p><button type="button" className="approve" onClick={approve} disabled={!result || Boolean(busy)}>{busy === "approve" ? "Aprobando..." : project.estado === "APROBADO" ? "✓ Aprobado para producción" : "Aprobar para producción"}</button><div className="pdf-style-switch"><button type="button" className={pdfMode === "color" ? "active" : ""} onClick={() => setPdfMode("color")}>Modo color</button><button type="button" className={pdfMode === "bn" ? "active" : ""} onClick={() => setPdfMode("bn")}>Modo B/N</button></div><div className="pdf-actions-grid"><button type="button" className={`pdf ${pdfMode === "color" ? "is-active" : ""}`} onClick={() => downloadPdf("color")} disabled={!result || Boolean(busy)}>{busy === "pdf-color" ? "Generando color..." : "Descargar PDF a color"}</button><button type="button" className={`pdf pdf-bn ${pdfMode === "bn" ? "is-active" : ""}`} onClick={() => downloadPdf("bn")} disabled={!result || Boolean(busy)}>{busy === "pdf-bn" ? "Generando B/N..." : "Descargar PDF B/N"}</button></div><small className="approval-note">El PDF a color ayuda a identificar piezas más rápido. El B/N está pensado para impresión económica o fotocopia.</small><button type="button" className="reopt" onClick={() => setStep(2)}>Editar piezas / recalcular</button></div>
+                <div className="production-card approval-card"><span>04 · PRODUCCIÓN Y PDF</span><h3>{project.estado === "APROBADO" ? "Aprobado" : "Listo para revisar"}</h3><p>Cuando confirmes el resultado, congela esta revisión y descarga el PDF operativo con el estilo que necesites.</p><button type="button" className="approve" onClick={approve} disabled={!result || Boolean(busy)}>{busy === "approve" ? "Aprobando..." : project.estado === "APROBADO" ? "✓ Aprobado para producción" : "Aprobar para producción"}</button><div className="pdf-style-switch"><button type="button" className={pdfMode === "color" ? "active" : ""} onClick={() => setPdfMode("color")}>Modo color</button><button type="button" className={pdfMode === "bn" ? "active" : ""} onClick={() => setPdfMode("bn")}>Modo B/N</button></div><div className="pdf-actions-grid"><button type="button" className={`pdf ${pdfMode === "color" ? "is-active" : ""}`} onClick={() => downloadPdf("color")} disabled={!result || Boolean(busy)}>{busy === "pdf-color" ? "Generando color..." : "Descargar PDF a color"}</button><button type="button" className={`pdf pdf-bn ${pdfMode === "bn" ? "is-active" : ""}`} onClick={() => downloadPdf("bn")} disabled={!result || Boolean(busy)}>{busy === "pdf-bn" ? "Generando B/N..." : "Descargar PDF B/N"}</button></div><small className="approval-note">El PDF a color ayuda a identificar piezas más rápido. El B/N está pensado para impresión económica o fotocopia.</small><button type="button" className="opt-ver-orden" onClick={() => setStep(4)} disabled={!result}>Ver orden de producción →</button><button type="button" className="reopt" onClick={() => setStep(2)}>Editar piezas / recalcular</button></div>
               </aside>
             </section>
           ) : null}

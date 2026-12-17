@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { alternarTema } from "../theme/theme.js";
+import Icono from "./Icono.jsx";
 
 // Módulos navegables (Alt+número salta directo). Ctrl+K abre la paleta con búsqueda.
 export const MODULOS = [
-  { ruta: "/app", titulo: "Dashboard", tecla: "1" },
-  { ruta: "/app/ventas", titulo: "Ventas diarias", tecla: "2" },
-  { ruta: "/app/fianzas", titulo: "Venta a crédito", tecla: "3" },
-  { ruta: "/app/clientes", titulo: "Clientes", tecla: "4" },
-  { ruta: "/app/inventario", titulo: "Inventario", tecla: "5" },
-  { ruta: "/app/produccion/despieces", titulo: "Optimizador de corte", tecla: "6" },
-  { ruta: "/app/reportes", titulo: "Reportes", tecla: "7" },
-  { ruta: "/app/bodegas", titulo: "Bodegas", tecla: "8" },
-  { ruta: "/app/traslados", titulo: "Traslados", tecla: "9" },
-  { ruta: "/app/facturas-canceladas", titulo: "Facturas canceladas" },
+  { ruta: "/app/ventas", titulo: "Ventas diarias", tecla: "1" },
+  { ruta: "/app/fianzas", titulo: "Venta a crédito", tecla: "2" },
+  { ruta: "/app/clientes", titulo: "Clientes", tecla: "3" },
+  { ruta: "/app/inventario", titulo: "Inventario", tecla: "4" },
+  { ruta: "/app/produccion/despieces", titulo: "Optimizador de corte", tecla: "5" },
+  { ruta: "/app/reportes", titulo: "Reportes", tecla: "6" },
+  { ruta: "/app/bodegas", titulo: "Bodegas", tecla: "7" },
+  { ruta: "/app/traslados", titulo: "Traslados", tecla: "8" },
+  { ruta: "/app/facturas-canceladas", titulo: "Facturas canceladas", tecla: "9" },
   { ruta: "/app/lotes", titulo: "Lotes" },
   { ruta: "/app/inversiones", titulo: "Inversiones" },
   { ruta: "/app/historial-ventas", titulo: "Ventas del día a día" },
@@ -25,6 +25,7 @@ const GENERALES = [
   ["Alt + 1…9", "Ir al módulo"],
   ["/", "Ir al buscador de la pantalla"],
   ["Alt + T", "Cambiar tema claro / oscuro"],
+  ["Ctrl + B", "Contraer / expandir el menú lateral"],
   ["?", "Mostrar esta ayuda"],
   ["Esc", "Cerrar ventana"],
   ["Ctrl + Enter", "Enviar formulario / acción principal"],
@@ -124,7 +125,8 @@ export default function AtajosTeclado() {
   return (
     <>
       <button type="button" className="kbd-trigger" onClick={() => { setPaleta(true); setConsulta(""); }} title="Buscar módulo o acción (Ctrl+K)">
-        <span aria-hidden="true">⌨</span> <span className="kbd">Ctrl</span><span className="kbd">K</span>
+        <Icono nombre="buscar" /><span className="kbd-trigger-text">Buscar</span>
+        <span className="kbd">Ctrl</span><span className="kbd">K</span>
       </button>
       {paleta && (
         <div className="palette-overlay" onMouseDown={(e) => e.target === e.currentTarget && cerrar()}>

@@ -56,6 +56,10 @@ const triggerNames = [
   'ai_facturasf_bodega_stock',
   'bi_facturasc_bodega_stock',
   'ai_facturasc_bodega_stock',
+  // venta rápida (2026-12-17): antes no se corregía y seguía rechazando "Stock insuficiente en la bodega
+  // seleccionada"; además su AFTER INSERT hacía UPDATE y no descontaba si el lote no tenía fila en la bodega.
+  'bi_ventas_bodega_stock',
+  'ai_ventas_bodega_stock',
 ];
 
 async function backupTriggers(connection) {
@@ -130,6 +134,16 @@ async function patchMigrationFile() {
   updated = updated.replace(
     /IF NEW\.cantidad > disponible THEN\s+SIGNAL SQLSTATE '45000'\s+SET MESSAGE_TEXT = 'Stock insuficiente para la venta facturada';\s+END IF;/g,
     `-- STR permite inventario negativo mientras se cargan las entradas historicas.\n          -- No se bloquea la venta facturada por saldo insuficiente.`
+  );
+
+  updated = updated.replace(
+    /IF NEW\.cantidad_venta > disponible THEN\s+SIGNAL SQLSTATE '45000'\s+SET MESSAGE_TEXT = 'Stock insuficiente en la bodega seleccionada';\s+END IF;/g,
+    `-- STR permite inventario negativo mientras se cargan las entradas historicas.\n        -- No se bloquea la venta rapida por saldo insuficiente.`
+  );
+
+  updated = updated.replace(
+    /UPDATE existencias_bodega\s+SET cantidad_actual = cantidad_actual - NEW\.cantidad_venta,\s+saldo_historico = 0\s+WHERE id_bodega = NEW\.id_bodega\s+AND id_lote = NEW\.id_lote;/g,
+    `INSERT INTO existencias_bodega\n          (id_bodega, id_lote, cantidad_actual, saldo_historico)\n        VALUES\n          (NEW.id_bodega, NEW.id_lote, -NEW.cantidad_venta, 0)\n        ON DUPLICATE KEY UPDATE\n          cantidad_actual = cantidad_actual - NEW.cantidad_venta,\n          saldo_historico = 0;`
   );
 
   if (updated === original) {
@@ -349,6 +363,92 @@ async function main() {
       `
     );
 
+    await recreateTrigger(
+      connection,
+      'bi_ventas_bodega_stock',
+      `
+      CREATE TRIGGER bi_ventas_bodega_stock
+      BEFORE INSERT ON ventas
+      FOR EACH ROW
+      BEGIN
+        DECLARE lote_producto INT DEFAULT 0;
+        DECLARE bodega_activa INT DEFAULT 0;
+
+        IF NEW.id_bodega IS NULL OR NEW.id_bodega = 0 THEN
+          SET NEW.id_bodega = 1;
+        END IF;
+
+        SELECT COUNT(*) INTO bodega_activa
+        FROM bodegas
+        WHERE id_bodega = NEW.id_bodega
+          AND activa = 1;
+
+        IF bodega_activa = 0 THEN
+          SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'La bodega seleccionada no existe o esta inactiva';
+        END IF;
+
+        SELECT COUNT(*) INTO lote_producto
+        FROM lotes
+        WHERE id_lote = NEW.id_lote
+          AND id_producto = NEW.id_producto;
+
+        IF lote_producto = 0 THEN
+          SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'El lote no pertenece al producto seleccionado';
+        END IF;
+
+        -- STR permite inventario negativo mientras se cargan las entradas historicas.
+        -- No se bloquea la venta rapida por saldo insuficiente.
+      END
+      `
+    );
+
+    await recreateTrigger(
+      connection,
+      'ai_ventas_bodega_stock',
+      `
+      CREATE TRIGGER ai_ventas_bodega_stock
+      AFTER INSERT ON ventas
+      FOR EACH ROW
+      BEGIN
+        INSERT INTO existencias_bodega
+          (id_bodega, id_lote, cantidad_actual, saldo_historico)
+        VALUES
+          (NEW.id_bodega, NEW.id_lote, -NEW.cantidad_venta, 0)
+        ON DUPLICATE KEY UPDATE
+          cantidad_actual = cantidad_actual - NEW.cantidad_venta,
+          saldo_historico = 0;
+
+        INSERT INTO movimientos_inventario
+          (
+            tipo,
+            id_bodega_origen,
+            id_producto,
+            id_lote,
+            cantidad,
+            referencia_tipo,
+            referencia_id,
+            observacion,
+            saldo_resultante
+          )
+        SELECT
+          'VENTA_RAPIDA',
+          NEW.id_bodega,
+          NEW.id_producto,
+          NEW.id_lote,
+          NEW.cantidad_venta,
+          'VENTA',
+          CAST(NEW.id_venta AS CHAR),
+          'Salida por venta rapida; se permite saldo negativo',
+          eb.cantidad_actual
+        FROM existencias_bodega eb
+        WHERE eb.id_bodega = NEW.id_bodega
+          AND eb.id_lote = NEW.id_lote;
+      END
+      `
+    );
+
     console.log('');
     console.log('Verificando triggers...');
 
@@ -396,7 +496,7 @@ async function main() {
     console.log('CORRECCION APLICADA CORRECTAMENTE');
     console.log('- La base de datos ya no bloquea ventas por stock insuficiente.');
     console.log('- Si el lote no tiene existencia en la bodega, se crea en negativo.');
-    console.log('- Aplica tanto a venta facturada como a venta a credito.');
+    console.log('- Aplica a venta rapida, venta facturada y venta a credito.');
   } finally {
     if (connection) {
       await connection.end();

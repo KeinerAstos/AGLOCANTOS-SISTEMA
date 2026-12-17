@@ -1,0 +1,89 @@
+/* Visor 3D de muebles (tienda pública) */
+.visor3d {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #f4efe8;
+  isolation: isolate;
+}
+.visor3d:fullscreen { border-radius: 0; }
+.visor3d:fullscreen .visor3d-lienzo { height: 100vh !important; }
+.visor3d-lienzo { position: relative; width: 100%; cursor: grab; touch-action: none; }
+.visor3d-lienzo:active { cursor: grabbing; }
+.visor3d-lienzo canvas { display: block; }
+.visor3d-etiquetas { position: absolute; inset: 0; pointer-events: none; }
+
+.visor3d-cota {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #5a3a14;
+  font: 600 11.5px/1.2 "DM Sans", system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(60, 40, 20, 0.15);
+}
+
+.visor3d-vistas,
+.visor3d-acciones {
+  position: absolute;
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(60, 40, 20, 0.12);
+}
+.visor3d-vistas { left: 14px; bottom: 14px; }
+.visor3d-acciones { right: 14px; top: 14px; }
+.visor3d button {
+  min-width: 40px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #3d2c1c;
+  font: 600 13px "DM Sans", system-ui, sans-serif;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+.visor3d button:hover { background: #efe4d6; }
+.visor3d button:active { transform: scale(0.97); }
+.visor3d button.is-on { background: #3d2c1c; color: #fff; }
+.visor3d button:focus-visible { outline: 2px solid #b07a3c; outline-offset: 1px; }
+
+.visor3d-ayuda,
+.visor3d-nota {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(40, 28, 16, 0.72);
+  color: #fff;
+  font: 500 12.5px "DM Sans", system-ui, sans-serif;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.visor3d-ayuda { bottom: 64px; animation: visor3d-pulso 2.4s ease-in-out infinite; }
+.visor3d-nota { bottom: 62px; background: rgba(255, 255, 255, 0.9); color: #5a3a14; }
+@keyframes visor3d-pulso { 50% { opacity: 0.55; } }
+
+.visor3d-error {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  border-radius: 22px;
+  background: #f4efe8;
+  color: #5a3a14;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .visor3d-acciones { top: 10px; right: 10px; }
+  .visor3d-vistas { left: 10px; bottom: 10px; }
+  .visor3d button { padding: 0 9px; font-size: 12px; }
+  .visor3d-ayuda { top: auto; bottom: 62px; }
+}
+@media (prefers-reduced-motion: reduce) { .visor3d-ayuda { animation: none; } }

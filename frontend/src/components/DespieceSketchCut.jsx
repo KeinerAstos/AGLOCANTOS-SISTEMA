@@ -173,8 +173,6 @@ const DespieceSketchCut = forwardRef(function DespieceSketchCut(
     setDespieceGuardado(null);
     setMensaje(null);
 
-    const sobrescribiendoPdf = Boolean(despieceGuardado?.id_despiece && archivo);
-
     const formData = new FormData();
     formData.append("archivo", file);
 
@@ -258,6 +256,9 @@ const DespieceSketchCut = forwardRef(function DespieceSketchCut(
       mostrarMensaje(error.message, "err");
       throw error;
     }
+
+    // antes se leía una variable de otra función (ReferenceError si el servidor no mandaba mensaje)
+    const sobrescribiendoPdf = Boolean(despieceGuardado?.id_despiece);
 
     const formData = new FormData();
     formData.append("archivo", archivo);

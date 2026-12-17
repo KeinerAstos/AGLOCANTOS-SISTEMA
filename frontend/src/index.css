@@ -9449,35 +9449,108 @@ body.dark-mode .despiece-board-editor,
  * - se reducen huecos y scroll vertical.
  */
 
+/* Grupos pegados entre sí (antes 24px de hueco + 7px de margen). */
+.sidebar .sidebar-nav {
+  gap: 2px !important;
+}
+
 .nav-section.nav-accordion {
-  margin: 0 8px 7px !important;
+  margin: 0 8px !important;
   padding: 0 !important;
+  gap: 0 !important;
   border: 1px solid transparent;
   border-radius: 12px;
   background: transparent;
   overflow: hidden;
+  transition:
+    background 0.3s ease,
+    border-color 0.3s ease;
 }
 
-.nav-section.nav-accordion[open] {
+.nav-section.nav-accordion.is-open {
   border-color: rgba(80, 101, 128, 0.22);
   background: rgba(17, 26, 37, 0.72);
 }
 
 .nav-accordion-summary {
+  width: 100%;
   min-height: 38px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 0 10px;
+  border: 0;
   border-radius: 10px;
+  background: transparent;
   color: #75879c;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
   user-select: none;
   list-style: none;
   transition:
     color 0.16s ease,
     background 0.16s ease;
+}
+
+.nav-accordion-summary:focus-visible {
+  outline: 2px solid rgba(240, 165, 0, 0.6);
+  outline-offset: -2px;
+}
+
+/* Despliegue animado: la altura pasa de 0 a su tamaño real (grid 0fr -> 1fr). */
+.nav-accordion-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-section.nav-accordion.is-open > .nav-accordion-body {
+  grid-template-rows: 1fr;
+}
+
+.nav-accordion-body > .nav-accordion-items {
+  min-height: 0;
+  overflow: hidden;
+  padding-top: 0;
+  padding-bottom: 0;
+  transition: padding 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-section.nav-accordion.is-open > .nav-accordion-body > .nav-accordion-items {
+  padding-top: 3px;
+  padding-bottom: 7px;
+}
+
+/* Cada opción entra deslizándose, una tras otra. */
+.nav-accordion-items > a {
+  opacity: 0;
+  transform: translateX(-8px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease,
+    background 0.16s ease,
+    color 0.16s ease !important;
+}
+
+.nav-section.nav-accordion.is-open .nav-accordion-items > a {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.28s ease calc(0.06s + var(--i, 0) * 0.04s),
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1) calc(0.06s + var(--i, 0) * 0.04s),
+    background 0.16s ease,
+    color 0.16s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-accordion-body,
+  .nav-accordion-items > a,
+  .nav-section.nav-accordion.is-open .nav-accordion-items > a,
+  .nav-accordion-chevron {
+    transition: none !important;
+  }
 }
 
 .nav-accordion-summary::-webkit-details-marker {
@@ -9489,7 +9562,7 @@ body.dark-mode .despiece-board-editor,
   color: #b9c6d5;
 }
 
-.nav-section.nav-accordion[open] > .nav-accordion-summary {
+.nav-section.nav-accordion.is-open > .nav-accordion-summary {
   color: #dbe4ee;
 }
 
@@ -9573,10 +9646,10 @@ body.dark-mode .despiece-board-editor,
   color: #71849a;
   font-size: 18px;
   line-height: 1;
-  transition: transform 0.17s ease;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.nav-section.nav-accordion[open]
+.nav-section.nav-accordion.is-open
   .nav-accordion-chevron {
   transform: rotate(90deg);
 }

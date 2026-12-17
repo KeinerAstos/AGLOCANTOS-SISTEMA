@@ -1,116 +1,218 @@
-import { Link, useParams } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../api/client.js";
+import TiendaMarco from "../components/TiendaMarco.jsx";
 import { catalogoMediaUrl } from "../utils/catalogoMedia.js";
 import { whatsappUrl } from "../utils/catalogoWhatsapp.js";
-import "../catalogo-publico.css";
+import { leerModelo3d, medidasTexto, muestrasColor, numeroCm, precioTienda } from "../utils/tienda.js";
 
-function money(value) {
-  if (value === null || value === undefined || value === "") return "Consultar precio";
-  return Number(value).toLocaleString("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
+// el visor 3D (three.js) se descarga solo cuando el cliente lo abre
+const Visor3D = lazy(() => import("../components/Visor3D.jsx"));
+
+function IconoCubo() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 2.8l8.5 4.7v9L12 21.2l-8.5-4.7v-9z" /><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9.2" />
+    </svg>
+  );
 }
 
 function ProductoPublico() {
   const { slug } = useParams();
+  const [params, setParams] = useSearchParams();
   const [producto, setProducto] = useState(null);
+  const [relacionados, setRelacionados] = useState([]);
   const [config, setConfig] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [activeImage, setActiveImage] = useState(0);
+  const [slugCargado, setSlugCargado] = useState(null);   // la carga termina cuando coincide con el slug actual
+  const [fotoElegida, setFotoElegida] = useState({ slug, i: 0 });
+  const cargando = slugCargado !== slug;
+  const foto = fotoElegida.slug === slug ? fotoElegida.i : 0;
+  const setFoto = (i) => setFotoElegida({ slug, i });
+  const ver3d = params.get("vista") === "3d";
 
   useEffect(() => {
-    let active = true;
+    let activo = true;
     (async () => {
       try {
         const response = await apiFetch(`/catalogo-publico/productos/${encodeURIComponent(slug)}`);
         const data = await response.json().catch(() => null);
-        if (active && response.ok) {
-          setProducto(data?.producto || null);
-          setConfig(data?.config || {});
+        if (!activo) return;
+        const p = response.ok ? data?.producto || null : null;
+        setProducto(p);
+        setConfig(data?.config || {});
+        if (p?.categoria_slug) {
+          const r = await apiFetch(`/catalogo-publico/productos?categoria=${encodeURIComponent(p.categoria_slug)}`);
+          const d = await r.json().catch(() => null);
+          if (activo && r.ok) setRelacionados((d?.productos || []).filter((x) => x.slug !== p.slug).slice(0, 4));
         }
       } finally {
-        if (active) setLoading(false);
+        if (activo) setSlugCargado(slug);
       }
     })();
-    return () => { active = false; };
+    return () => { activo = false; };
   }, [slug]);
 
-  const whatsapp = useMemo(() => {
-    if (!producto) return "";
-    const price = producto.precio_promocional ?? producto.precio_actual;
-    const currentUrl = typeof window !== "undefined" ? window.location.href : "";
-    return whatsappUrl(
-      config.whatsapp,
-      `Hola AGLOCANTOS, quiero cotizar este mueble:\n\n${producto.nombre}${price ? `\nPrecio publicado: ${money(price)}` : ""}${currentUrl ? `\n${currentUrl}` : ""}\n\n¿Me pueden ayudar?`
-    );
-  }, [config.whatsapp, producto]);
+  const modelo = useMemo(() => leerModelo3d(producto?.modelo_3d), [producto]);
+  const precio = producto ? producto.precio_promocional ?? producto.precio_actual : null;
 
-  const customWhatsapp = useMemo(() => whatsappUrl(
+  const wa = useMemo(() => {
+    if (!producto) return "";
+    const url = typeof window !== "undefined" ? window.location.href.split("?")[0] : "";
+    return whatsappUrl(config.whatsapp, `Hola AGLOCANTOS, quiero cotizar este mueble:\n\n${producto.nombre}${precio ? `\nPrecio publicado: ${precioTienda(precio)}` : ""}${medidasTexto(producto) ? `\nMedidas: ${medidasTexto(producto)}` : ""}${url ? `\n${url}` : ""}\n\n¿Me pueden ayudar?`);
+  }, [config.whatsapp, producto, precio]);
+
+  const waPersonalizar = useMemo(() => whatsappUrl(
     config.whatsapp,
-    `Hola AGLOCANTOS, quiero una versión personalizada de ${producto?.nombre || "este mueble"}. Quiero contarles las medidas y el acabado que necesito.`
+    `Hola AGLOCANTOS, quiero una versión personalizada de ${producto?.nombre || "este mueble"} (otras medidas o acabado).`
   ), [config.whatsapp, producto]);
 
-  if (loading) return <div className="aglo-site"><div className="aglo-loading full">Cargando producto...</div></div>;
-  if (!producto) return <div className="aglo-site"><div className="aglo-loading full"><strong>Producto no encontrado.</strong><Link to="/catalogo">Volver al catálogo</Link></div></div>;
+  const cambiarVista = (tres) => {
+    const next = new URLSearchParams(params);
+    if (tres) next.set("vista", "3d"); else next.delete("vista");
+    setParams(next, { replace: true });
+  };
 
-  const images = producto.imagenes || [];
-  const image = images[activeImage]?.url;
-  const demo = String(producto.slug || "").startsWith("demo-aglo-");
-  const dimensions = [
-    producto.ancho_cm ? `${producto.ancho_cm} cm ancho` : null,
-    producto.alto_cm ? `${producto.alto_cm} cm alto` : null,
-    producto.profundidad_cm ? `${producto.profundidad_cm} cm profundidad` : null,
-  ].filter(Boolean);
+  if (cargando) {
+    return <TiendaMarco config={config}><main className="tnd-cargando">Cargando mueble…</main></TiendaMarco>;
+  }
+  if (!producto) {
+    return (
+      <TiendaMarco config={config}>
+        <main className="tnd-cargando"><strong>No encontramos este mueble.</strong><Link className="tnd-btn tnd-btn-claro" to="/catalogo">Volver al catálogo</Link></main>
+      </TiendaMarco>
+    );
+  }
+
+  const imagenes = producto.imagenes || [];
+  const imagen = imagenes[foto]?.url;
+  const muestras = muestrasColor(producto.color);
+  const dibujoMedidas = imagenes.find((i) => /medidas/i.test(i.url) || /medidas/i.test(i.alt || ""));
 
   return (
-    <div className="aglo-site">
-      <header className="aglo-header">
-        <Link to="/" className="aglo-header-logo"><img src="/aglocantos-logo.png" alt="AGLOCANTOS" /></Link>
-        <nav className="aglo-nav"><Link to="/">Inicio</Link><Link to="/catalogo">Catálogo</Link></nav>
-        {whatsapp ? <a className="aglo-header-whatsapp" href={whatsapp} target="_blank" rel="noreferrer">Cotizar por WhatsApp</a> : null}
-      </header>
+    <TiendaMarco config={config} mensajeWhatsapp={`Hola AGLOCANTOS, quiero cotizar ${producto.nombre}.`} textoFlotante="Cotizar este mueble">
+      <main className="tnd-ficha">
+        <nav className="tnd-migas" aria-label="Ruta">
+          <Link to="/catalogo">Catálogo</Link><span>/</span>
+          {producto.categoria_slug ? <><Link to={`/catalogo?categoria=${producto.categoria_slug}`}>{producto.categoria_nombre}</Link><span>/</span></> : null}
+          <strong>{producto.nombre}</strong>
+        </nav>
 
-      <main className="aglo-product-page">
-        <div className="aglo-breadcrumb"><Link to="/catalogo">Catálogo</Link><span>/</span>{producto.categoria_slug ? <Link to={`/catalogo?categoria=${producto.categoria_slug}`}>{producto.categoria_nombre}</Link> : null}<span>/</span><strong>{producto.nombre}</strong></div>
-
-        <section className="aglo-product-detail">
-          <div className="aglo-detail-gallery">
-            <div className="aglo-detail-main-photo">
-              {image ? <img src={catalogoMediaUrl(image)} alt={producto.nombre} /> : <div className="aglo-photo-placeholder hero"><span>{producto.categoria_nombre}</span><strong>{producto.nombre}</strong></div>}
-              {demo ? <span className="aglo-demo-corner">Producto demo</span> : null}
+        <section className="tnd-ficha-grid">
+          <div className="tnd-galeria">
+            <div className="tnd-escenario">
+              {ver3d ? (
+                <Suspense fallback={<div className="tnd-escenario-cargando"><IconoCubo /> Preparando la vista 3D…</div>}>
+                  <Visor3D modelo={modelo} producto={producto} alto={560} />
+                </Suspense>
+              ) : (
+                <>
+                  {imagen
+                    ? <img key={imagen} src={catalogoMediaUrl(imagen)} alt={imagenes[foto]?.alt || producto.nombre} className={/medidas/i.test(imagen) ? "is-plano" : ""} />
+                    : <div className="tnd-sin-foto">{producto.nombre}</div>}
+                  <button type="button" className="tnd-boton-3d" onClick={() => cambiarVista(true)}>
+                    <IconoCubo /><span><strong>Ver en 3D</strong><small>Gira el mueble y ábrelo</small></span>
+                  </button>
+                </>
+              )}
             </div>
-            {images.length > 1 ? <div className="aglo-detail-thumbs">{images.map((item, index) => <button key={`${item.url}-${index}`} type="button" className={activeImage === index ? "active" : ""} onClick={() => setActiveImage(index)}><img src={catalogoMediaUrl(item.url)} alt={item.alt || producto.nombre} /></button>)}</div> : null}
+
+            <div className="tnd-miniaturas" role="tablist" aria-label="Vistas del mueble">
+              <button type="button" role="tab" aria-selected={ver3d} className={`tnd-mini-3d${ver3d ? " is-on" : ""}`} onClick={() => cambiarVista(true)}>
+                <IconoCubo /><span>3D</span>
+              </button>
+              {imagenes.map((img, i) => (
+                <button type="button" role="tab" key={`${img.url}-${i}`} aria-selected={!ver3d && foto === i}
+                        className={!ver3d && foto === i ? "is-on" : ""} onClick={() => { setFoto(i); cambiarVista(false); }}>
+                  <img src={catalogoMediaUrl(img.url)} alt={img.alt || producto.nombre} />
+                </button>
+              ))}
+            </div>
           </div>
 
-          <aside className="aglo-detail-panel">
-            <span className="aglo-kicker">{producto.categoria_nombre || "MUEBLE"}</span>
+          <aside className="tnd-info">
+            <span className="tnd-kicker">{producto.categoria_nombre || "Mueble"}{producto.nuevo ? " · Colección 2027" : ""}</span>
             <h1>{producto.nombre}</h1>
-            <p className="aglo-detail-lead">{producto.descripcion_corta || "Diseño fabricado para tu espacio."}</p>
+            <p className="tnd-info-lead">{producto.descripcion_corta}</p>
 
-            <div className="aglo-detail-price"><strong>{money(producto.precio_promocional ?? producto.precio_actual)}</strong>{producto.precio_promocional && producto.precio_actual ? <span>{money(producto.precio_actual)}</span> : null}</div>
+            <div className="tnd-precio">
+              <strong>{precioTienda(precio)}</strong>
+              {producto.precio_promocional && producto.precio_actual ? <s>{precioTienda(producto.precio_actual)}</s> : null}
+            </div>
+            <p className="tnd-precio-nota">
+              {producto.tipo_venta === "STOCK" ? "Disponible para entrega" : "Fabricación sobre pedido"}
+              {producto.tiempo_entrega_dias ? ` · ${producto.tiempo_entrega_dias} días aprox.` : ""}
+            </p>
 
-            <div className="aglo-detail-status"><strong>{producto.tipo_venta === "COTIZACION" ? "Cotización personalizada" : producto.tipo_venta === "STOCK" ? "Disponible" : "Fabricación sobre pedido"}</strong><span>{producto.tiempo_entrega_dias ? `Tiempo estimado: ${producto.tiempo_entrega_dias} días` : "Consulta disponibilidad y tiempos por WhatsApp."}</span></div>
+            <dl className="tnd-medidas">
+              <div><dt>Frente</dt><dd>{numeroCm(producto.ancho_cm)}</dd></div>
+              <div><dt>Fondo</dt><dd>{numeroCm(producto.profundidad_cm)}</dd></div>
+              <div><dt>Alto</dt><dd>{numeroCm(producto.alto_cm)}</dd></div>
+            </dl>
 
-            <div className="aglo-detail-specs">
-              {dimensions.length ? <article><small>Medidas</small><strong>{dimensions.join(" · ")}</strong></article> : null}
-              {producto.material ? <article><small>Material</small><strong>{producto.material}</strong></article> : null}
-              {producto.color ? <article><small>Acabado</small><strong>{producto.color}</strong></article> : null}
+            {producto.color ? (
+              <div className="tnd-acabado">
+                <span>Acabado</span>
+                <div>
+                  {muestras.map((m) => <i key={m.nombre} style={{ background: m.color }} title={m.nombre} />)}
+                  <strong>{producto.color}</strong>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="tnd-acciones">
+              {wa ? <a className="tnd-btn tnd-btn-verde" href={wa} target="_blank" rel="noreferrer">Cotizar por WhatsApp</a> : null}
+              <button type="button" className="tnd-btn tnd-btn-oscuro" onClick={() => cambiarVista(!ver3d)}>
+                <IconoCubo /> {ver3d ? "Ver fotos" : "Ver en 3D"}
+              </button>
+              {waPersonalizar ? <a className="tnd-btn tnd-btn-claro" href={waPersonalizar} target="_blank" rel="noreferrer">Quiero otras medidas o acabado</a> : null}
             </div>
 
-            <div className="aglo-detail-actions">
-              {whatsapp ? <a className="aglo-button aglo-button-green" href={whatsapp} target="_blank" rel="noreferrer">Cotizar este mueble</a> : null}
-              {customWhatsapp ? <a className="aglo-button aglo-button-outline" href={customWhatsapp} target="_blank" rel="noreferrer">Quiero personalizarlo</a> : null}
+            <div className="tnd-detalles">
+              {producto.descripcion ? (
+                <details open>
+                  <summary>Descripción</summary>
+                  <p>{producto.descripcion}</p>
+                </details>
+              ) : null}
+              <details>
+                <summary>Medidas</summary>
+                <p>Frente {numeroCm(producto.ancho_cm)} · fondo {numeroCm(producto.profundidad_cm)} · alto {numeroCm(producto.alto_cm)}.</p>
+                {dibujoMedidas ? <img src={catalogoMediaUrl(dibujoMedidas.url)} alt={`Plano de medidas de ${producto.nombre}`} /> : null}
+              </details>
+              <details>
+                <summary>Fabricación y entrega</summary>
+                <p>Antes de fabricar confirmamos contigo medidas, acabado, valor y tiempos. También podemos ajustar las medidas a tu espacio.</p>
+              </details>
             </div>
-
-            <small className="aglo-detail-note">Antes de fabricar confirmamos medidas, material, acabado, valor y condiciones del proyecto.</small>
           </aside>
         </section>
 
-        {producto.descripcion ? <section className="aglo-product-description"><span className="aglo-kicker">DETALLES DEL DISEÑO</span><h2>Más sobre este mueble</h2><p>{producto.descripcion}</p></section> : null}
+        {relacionados.length ? (
+          <section className="tnd-relacionados">
+            <div className="tnd-seccion-titulo">
+              <span className="tnd-kicker">También te puede gustar</span>
+              <h2>Más {producto.categoria_nombre?.toLowerCase() || "muebles"}</h2>
+            </div>
+            <div className="tnd-rejilla tnd-rejilla-4">
+              {relacionados.map((p) => (
+                <Link key={p.slug} to={`/producto/${p.slug}`} className="tnd-tarjeta">
+                  <div className="tnd-tarjeta-media">
+                    {p.imagenes?.[0] ? <img src={catalogoMediaUrl(p.imagenes[0].url)} alt={p.nombre} loading="lazy" /> : null}
+                    {p.imagenes?.[1] && !/medidas/i.test(p.imagenes[1].url) ? <img className="tnd-tarjeta-alt" src={catalogoMediaUrl(p.imagenes[1].url)} alt="" loading="lazy" /> : null}
+                    {leerModelo3d(p.modelo_3d) ? <span className="tnd-sello-3d"><IconoCubo /> 3D</span> : null}
+                  </div>
+                  <div className="tnd-tarjeta-cuerpo">
+                    <h3>{p.nombre}</h3>
+                    <small>{medidasTexto(p)}</small>
+                    <strong>{precioTienda(p.precio_promocional ?? p.precio_actual)}</strong>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </main>
-
-      <footer className="aglo-footer"><div className="aglo-footer-brand"><img src="/aglocantos-logo.png" alt="AGLOCANTOS" /><div><strong>AGLOCANTOS</strong><span>Mobiliario & diseño personalizado</span></div></div><div className="aglo-footer-nav"><Link to="/">Inicio</Link><Link to="/catalogo">Catálogo</Link><Link className="aglo-admin-link" to="/login">Acceso administrativo</Link></div></footer>
-      {whatsapp ? <a className="aglo-whatsapp-float" href={whatsapp} target="_blank" rel="noreferrer"><span>WA</span><strong>Cotizar este diseño</strong></a> : null}
-    </div>
+    </TiendaMarco>
   );
 }
 

@@ -1,0 +1,436 @@
+/* Trazo · diseño compacto e interactivo (17-dic-2026)
+   - Íconos de línea de un solo color (components/Icono.jsx) en menú y barra superior.
+   - Menú lateral contraíble (botón o Ctrl+B): solo íconos con globo de ayuda.
+   - Barra superior de 56 px que muestra el módulo actual (antes 118 px fijos con "Panel administrativo").
+   - Encabezados de módulo como una franja delgada: descripción + acciones (el título va arriba).
+   - Menos relleno general para ver los formularios sin tanto desplazamiento.
+   Se carga después de index.css / theme-light.css y antes de responsive.css. Usa las variables de theme.css,
+   así sirve en claro y oscuro. */
+
+:root {
+  --sb-w: 248px;
+  --sb-w-min: 68px;
+  --topbar-h: 56px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.icono { width: 18px; height: 18px; flex: none; display: block; transition: transform 0.2s var(--ease-out); }
+
+/* ============ Menú lateral ============ */
+.app-layout .sidebar {
+  padding: 12px 10px 10px;
+  overflow-x: hidden;
+}
+@media (min-width: 1025px) {
+  .app-layout .sidebar {
+    width: var(--sb-w);
+    flex: none;
+    transition: width 0.32s var(--ease-out), padding 0.32s var(--ease-out);
+  }
+  .app-layout.sidebar-collapsed .sidebar { width: var(--sb-w-min); padding-inline: 8px; }
+}
+
+.app-layout .brand {
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 0 10px;
+  padding: 0 4px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.app-layout .brand .trazo-logo img { width: 34px; height: 34px; border-radius: 9px; transition: transform 0.25s var(--ease-out); }
+.app-layout .brand .trazo-logo:hover img { transform: rotate(-6deg) scale(1.05); }
+.app-layout .brand .trazo-logo strong { font-size: 1.6rem; }
+
+.sidebar-collapse {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface2);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.sidebar-collapse .icono { width: 16px; height: 16px; transition: transform 0.32s var(--ease-out); }
+.sidebar-collapse:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-glow); }
+.sidebar-collapse:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sidebar-collapsed .sidebar-collapse .icono { transform: scaleX(-1); }
+
+/* íconos del menú: todos del mismo color; el activo en el color de acento */
+.app-layout .nav-accordion-icon {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  background: transparent !important;
+  color: var(--text-muted) !important;
+  transition: color 0.2s, background 0.2s, transform 0.25s var(--ease-out);
+}
+.app-layout .nav-accordion-icon .icono { width: 17px; height: 17px; }
+.app-layout .nav-section.is-open .nav-accordion-icon { color: var(--text) !important; }
+.app-layout .nav-section.is-active .nav-accordion-icon {
+  color: var(--accent) !important;
+  background: var(--accent-glow) !important;
+}
+.app-layout .nav-accordion-summary:hover .nav-accordion-icon { transform: scale(1.1); color: var(--text) !important; }
+.app-layout .nav-accordion-title { font-size: 10px; letter-spacing: 0.05em; white-space: nowrap; }
+.app-layout .nav-accordion-title > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.app-layout .nav-accordion-chevron .icono { width: 14px; height: 14px; }
+.app-layout .nav-section.nav-accordion.is-open .nav-accordion-chevron { transform: rotate(90deg); }
+.app-layout .nav-accordion-count { color: var(--text-muted); background: var(--surface2); }
+
+.app-layout .nav-accordion-items > a { position: relative; gap: 10px; color: var(--text-subtle); }
+.app-layout .nav-icon {
+  width: 20px !important;
+  min-width: 20px !important;
+  color: var(--text-muted);
+  transition: color 0.18s, transform 0.25s var(--ease-out);
+}
+.app-layout .nav-icon .icono { width: 17px; height: 17px; }
+.app-layout .nav-accordion-items > a:hover .nav-icon { color: var(--text); transform: translateX(2px); }
+.app-layout .nav-accordion-items > a.active .nav-icon { color: var(--accent); }
+.app-layout .nav-accordion-items > a.active::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  animation: indicador-in 0.3s var(--ease-out);
+}
+@keyframes indicador-in { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+/* pie del menú: una sola línea */
+.app-layout .sidebar-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+.sidebar-footer-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 3px var(--green-bg);
+}
+.app-layout .sidebar-footer small {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---- menú contraído: solo íconos ---- */
+@media (min-width: 1025px) {
+  .sidebar-collapsed .brand { flex-direction: column; justify-content: center; padding-inline: 0; }
+  .sidebar-collapsed .nav-accordion-summary { display: none; }
+  .sidebar-collapsed .nav-section.nav-accordion {
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0;
+    background: none !important;
+  }
+  .sidebar-collapsed .nav-section.nav-accordion + .nav-section.nav-accordion {
+    margin-top: 6px !important;
+    padding-top: 6px !important;
+    border-top: 1px solid var(--border) !important;
+  }
+  .sidebar-collapsed .nav-accordion-body > .nav-accordion-items { padding: 0 !important; gap: 2px; }
+  .sidebar-collapsed .nav-accordion-items > a {
+    justify-content: center;
+    min-height: 40px !important;
+    padding: 0 !important;
+    opacity: 1;
+    transform: none;
+  }
+  .sidebar-collapsed .nav-accordion-items > a.active::before { left: -8px; }
+  .sidebar-collapsed .nav-icon .icono { width: 19px; height: 19px; }
+  .sidebar-collapsed .nav-text { display: none; }
+  .sidebar-collapsed .sidebar-footer { justify-content: center; padding: 8px 0; background: none; border-color: transparent; }
+  .sidebar-collapsed .sidebar-footer small { display: none; }
+}
+
+/* globo de ayuda del menú contraído (lo pinta DashboardLayout, fuera del menú para que no se recorte) */
+.sidebar-tip {
+  position: fixed;
+  z-index: 1200;
+  left: calc(var(--sb-w-min) + 8px);
+  transform: translateY(-50%);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  animation: tip-in 0.16s var(--ease-out);
+}
+.sidebar-tip::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  transform: translateY(-50%) rotate(45deg);
+}
+@keyframes tip-in { from { opacity: 0; transform: translate(-4px, -50%); } to { opacity: 1; transform: translate(0, -50%); } }
+
+/* ============ Barra superior ============ */
+.app-layout .topbar {
+  min-height: var(--topbar-h);
+  padding: 8px 20px;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px) saturate(1.3);
+}
+.app-layout .topbar-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  animation: titulo-in 0.35s var(--ease-out);
+}
+@keyframes titulo-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.topbar-module-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: #2a1d03;
+  background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+  box-shadow: 0 6px 16px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: transform 0.3s var(--ease-out);
+}
+.topbar-module-icon .icono { width: 19px; height: 19px; stroke-width: 2; }
+.app-layout .topbar-title:hover .topbar-module-icon { transform: rotate(-6deg) scale(1.06); }
+.topbar-module-text { min-width: 0; }
+.topbar-crumb {
+  display: block;
+  color: var(--text-muted);
+  font: 600 10px/1.3 'DM Mono', monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.app-layout .topbar h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-layout .topbar-actions { gap: 8px; }
+.app-layout :is(.kbd-trigger, .theme-toggle) {
+  height: 36px;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--text-subtle);
+  transition: border-color 0.15s, color 0.15s, transform 0.15s, background 0.15s;
+}
+.app-layout :is(.kbd-trigger, .theme-toggle):hover { border-color: var(--accent); color: var(--text); transform: translateY(-1px); }
+.app-layout .kbd-trigger .icono, .theme-toggle-icon .icono { width: 16px; height: 16px; }
+.app-layout .theme-toggle:hover .icono { transform: rotate(25deg); }
+.app-layout .kbd-trigger .kbd { min-width: 0; padding: 0 5px; font-size: 10px; line-height: 1.5; }
+.theme-toggle-icon { display: inline-flex; }
+
+.app-layout .warehouse-operational {
+  min-width: 0;
+  height: 36px;
+  gap: 8px;
+  padding: 0 4px 0 10px;
+  border-radius: 10px;
+  background: var(--surface2);
+}
+.app-layout .warehouse-operational-copy { min-width: 0; }
+.app-layout .warehouse-operational-copy strong { display: none; }
+.app-layout .warehouse-operational select {
+  min-width: 120px;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 24px 0 8px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.app-layout .user-badge-action {
+  height: 36px;
+  gap: 8px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.user-avatar {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #2a1d03;
+  background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+  font: 700 11px/1 'DM Sans', sans-serif;
+}
+.user-name { max-width: 140px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); }
+.app-layout .user-badge-action button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--text-muted);
+  transition: color 0.15s, background 0.15s;
+}
+.app-layout .user-badge-action button .icono { width: 16px; height: 16px; }
+.app-layout .user-badge-action button:hover { color: var(--red); background: var(--red-bg); text-decoration: none; }
+
+@media (max-width: 1280px) {
+  .kbd-trigger-text, .app-layout .theme-toggle span:last-child { display: none; }
+}
+
+/* tableta y teléfono: el menú es un cajón, no se contrae */
+@media (max-width: 1024px) {
+  .sidebar-collapse { display: none; }
+}
+@media (max-width: 640px) {
+  .app-layout .topbar-actions { gap: 6px; }
+  .app-layout .warehouse-operational { flex: 0 1 auto !important; width: auto; height: auto; padding: 0 !important; border: 0; background: none; }
+  .app-layout .warehouse-operational select { height: 40px; min-height: 40px; max-width: 200px !important; font-size: 16px; }
+  .app-layout .theme-toggle { width: 40px; height: 40px; justify-content: center; padding: 0; }
+}
+
+/* ============ Contenido ============ */
+.app-layout .page-content { padding: 16px 20px 24px; }
+@media (max-width: 640px) { .app-layout .page-content { padding: 12px; } }
+
+/* menos relleno en los paneles que más espacio ocupaban */
+.page-content .inv-panel > .inv-table-header { padding: 4px 4px 14px; }
+.page-content .ventas-form-header { padding: 14px 20px 12px; }
+.page-content .ventas-form-body { padding: 16px 20px; }
+.page-content .credito-panel-body { padding: 16px 18px; }
+.page-content :is(.credito-empty-row, .facturas-hist-empty, .clientes-pro-empty-state, .warehouse-empty) { padding-block: 20px; }
+.page-content .inv-empty { padding: 22px 20px; }
+
+/* tarjetas con un poco de vida al pasar el mouse */
+.page-content :is(.inventario-pro-kpis > *, .warehouse-kpi-grid > *, .reportes-kpis > *, .warehouse-location-card) {
+  transition: transform 0.2s var(--ease-out), box-shadow 0.2s;
+}
+.page-content :is(.inventario-pro-kpis > *, .warehouse-kpi-grid > *, .reportes-kpis > *, .warehouse-location-card):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
+}
+
+.page-anim { animation: pagina-in 0.38s var(--ease-out) both; }
+@keyframes pagina-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ---- encabezado de cada módulo: franja delgada con descripción y acciones ---- */
+.page-content :is(.ventas-page-head, .credito-hero, .facturas-hist-heading, .clientes-pro-head, .inventario-pro-head,
+  .warehouse-page-header, .inv-hero, .production-hero, .catalog-admin-heading, .reportes-head, .ventas-operacion-hero) {
+  position: relative;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px 16px !important;
+  min-height: 0 !important;
+  margin: 0 0 14px !important;
+  padding: 10px 14px 10px 18px !important;
+  overflow: hidden;
+  border: 1px solid var(--border) !important;
+  border-radius: 14px !important;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 8%, var(--surface)) 0%, var(--surface) 55%) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+}
+.page-content :is(.ventas-page-head, .credito-hero, .facturas-hist-heading, .clientes-pro-head, .inventario-pro-head,
+  .warehouse-page-header, .inv-hero, .production-hero, .catalog-admin-heading, .reportes-head, .ventas-operacion-hero)::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(var(--accent), var(--accent-dim));
+}
+/* el título ya está en la barra superior: se oculta a la vista (los lectores de pantalla lo siguen leyendo) */
+.page-content :is(.ventas-page-head, .credito-hero, .facturas-hist-heading, .clientes-pro-head, .inventario-pro-head,
+  .warehouse-page-header, .inv-hero, .production-hero, .catalog-admin-heading, .reportes-head, .ventas-operacion-hero)
+  :is(h1, h2) {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.page-content :is(.ventas-page-head, .credito-hero, .facturas-hist-heading, .clientes-pro-head, .inventario-pro-head,
+  .warehouse-page-header, .inv-hero, .production-hero, .catalog-admin-heading, .reportes-head, .ventas-operacion-hero)
+  > :first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.page-content :is(.ventas-page-head, .credito-hero, .facturas-hist-heading, .clientes-pro-head, .inventario-pro-head,
+  .warehouse-page-header, .inv-hero, .production-hero, .catalog-admin-heading, .reportes-head, .ventas-operacion-hero)
+  :is([class*="kicker"], [class*="eyebrow"], [class*="tag"]:not(button)) {
+  display: none !important;
+}
+.page-content :is(.ventas-page-head, .credito-hero, .facturas-hist-heading, .clientes-pro-head, .inventario-pro-head,
+  .warehouse-page-header, .inv-hero, .production-hero, .catalog-admin-heading, .reportes-head, .ventas-operacion-hero)
+  > :first-child p {
+  display: -webkit-box;
+  margin: 0 !important;
+  max-width: 90ch;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  color: var(--text-muted) !important;
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+}
+.page-content :is(.ventas-page-head, .credito-hero, .facturas-hist-heading, .clientes-pro-head, .inventario-pro-head,
+  .warehouse-page-header, .inv-hero, .production-hero, .catalog-admin-heading, .reportes-head, .ventas-operacion-hero)
+  > :not(:first-child) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px !important;
+  margin: 0 !important;
+}
+.page-content :is(.ventas-page-head, .credito-hero, .facturas-hist-heading, .clientes-pro-head, .inventario-pro-head,
+  .warehouse-page-header, .inv-hero, .production-hero, .catalog-admin-heading, .reportes-head, .ventas-operacion-hero)
+  :is(button, a[class*="button"], a[class*="btn"]) {
+  min-height: 34px !important;
+  padding: 0 14px !important;
+  border-radius: 10px !important;
+  font-size: 13px !important;
+  transition: transform 0.15s var(--ease-out), box-shadow 0.15s, border-color 0.15s, background 0.15s !important;
+}
+.page-content :is(.ventas-page-head, .credito-hero, .facturas-hist-heading, .clientes-pro-head, .inventario-pro-head,
+  .warehouse-page-header, .inv-hero, .production-hero, .catalog-admin-heading, .reportes-head, .ventas-operacion-hero)
+  :is(button, a[class*="button"], a[class*="btn"]):not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
