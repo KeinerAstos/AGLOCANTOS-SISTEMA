@@ -3,6 +3,7 @@ import { apiFetch } from "../api/client.js";
 import DespieceSketchCut from "./DespieceSketchCut.jsx";
 import Icono from "./Icono.jsx";
 import { descargarPdfAutenticado } from "../utils/descargarPdfAutenticado.js";
+import { imprimirDocumento } from "../utils/impresion.js";
 import "../styles/pos.css";
 
 /*
@@ -643,6 +644,34 @@ export default function PuntoVenta({ modos, barraExtra = null, onRegistrada }) {
     }
   };
 
+  // Imprimir: va a la impresora de la estación de impresión si está activa (Configuración); si no, abre el PDF aquí
+  const imprimirComprobante = async () => {
+    const id = idDocumento();
+    if (!id) { mostrarToast("Primero ingresa o guarda el número de factura", "err"); return; }
+    try {
+      const idDespiece = modo.despiece ? await resolverIdDespiece(id) : 0;
+      await imprimirDocumento({
+        ruta: idDespiece ? `/despieces/${idDespiece}/pdf/cliente` : modo.pdfComprobante(id),
+        titulo: `${modo.tituloTicket} #${id}`,
+        tipo: "comprobante",
+      });
+    } catch (error) {
+      mostrarToast(error.message || "No se pudo imprimir el comprobante", "err");
+    }
+  };
+
+  const imprimirOrdenCorte = async () => {
+    const id = idDocumento();
+    if (!id) { mostrarToast("Primero ingresa o guarda el número de factura", "err"); return; }
+    try {
+      const idDespiece = await resolverIdDespiece(id);
+      if (!idDespiece) { mostrarToast("Este documento todavía no tiene un despiece guardado.", "err"); return; }
+      await imprimirDocumento({ ruta: `/despieces/${idDespiece}/pdf/produccion`, titulo: `Orden de corte #${id}`, tipo: "despiece" });
+    } catch (error) {
+      mostrarToast(error.message || "No se pudo imprimir la orden de corte", "err");
+    }
+  };
+
   // F2 enfoca el buscador; F9 cobra (Ctrl+Enter lo hace el atajo global con data-atajo="principal")
   useEffect(() => {
     cobrarRef.current = cobrar;
@@ -1056,7 +1085,9 @@ export default function PuntoVenta({ modos, barraExtra = null, onRegistrada }) {
                   <span><strong>{modo.tituloTicket} #{facturaIdGuardada} guardada</strong><small>Descarga los documentos o empieza otra venta.</small></span>
                 </div>
                 <div className="pos-exito-acciones">
+                  <button type="button" className="pos-btn pos-btn-imprimir" onClick={imprimirComprobante}><Icono nombre="impresora" /> Imprimir</button>
                   <button type="button" className="pos-btn" onClick={descargarComprobante}><Icono nombre="descarga" /> Comprobante{modo.despiece ? " + piezas" : ""}</button>
+                  {modo.despiece && <button type="button" className="pos-btn" onClick={imprimirOrdenCorte}><Icono nombre="impresora" /> Imprimir orden</button>}
                   {modo.despiece && <button type="button" className="pos-btn" onClick={descargarOrdenCorte}><Icono nombre="tijeras" /> Orden de corte</button>}
                 </div>
                 <button type="button" className="pos-cobrar" onClick={nuevaVenta} data-atajo="principal">

@@ -50,7 +50,7 @@ router.get('/recorte/:id/:archivo', async (req, res) => {
   const r = await llamar(res, `/recorte/${encodeURIComponent(req.params.id)}/${encodeURIComponent(req.params.archivo)}`, { headers: cabeceras() });
   if (!r) return;
   if (!r.ok) return res.status(r.status).end();
-  res.set('Content-Type', 'image/png').set('Cache-Control', 'private, max-age=3600');
+  res.set('Content-Type', r.headers.get('content-type') || 'image/png').set('Cache-Control', 'private, max-age=3600');
   res.send(Buffer.from(await r.arrayBuffer()));
 });
 

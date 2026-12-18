@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { apiJson } from "../api/client.js";
 import Icono from "../components/Icono.jsx";
 import { descargarPdfAutenticado } from "../utils/descargarPdfAutenticado.js";
+import { imprimirDocumento } from "../utils/impresion.js";
 import { whatsappUrl } from "../utils/catalogoWhatsapp.js";
 import "../styles/facturas-canceladas.css";
 
@@ -678,7 +679,8 @@ function FacturasCanceladas() {
             </div>
 
             <div className="fc-panel-acciones">
-              <button type="button" className="fc-btn is-primario" onClick={() => descargarPdf(detalle)}><Icono nombre="descarga" /> Descargar PDF</button>
+              <button type="button" className="fc-btn is-primario" onClick={() => imprimirDocumento({ ruta: `/facturas_cancelar/pdf/${encodeURIComponent(detalle.id_factura)}`, titulo: `Factura #${detalle.id_factura}`, tipo: "factura" }).catch((e) => setError(e.message))}><Icono nombre="impresora" /> Imprimir</button>
+              <button type="button" className="fc-btn" onClick={() => descargarPdf(detalle)}><Icono nombre="descarga" /> Descargar PDF</button>
               {waCliente(detalle)
                 ? <a className="fc-btn is-wa" href={waCliente(detalle)} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>
                 : <span className="fc-btn is-off" title="El cliente no tiene teléfono registrado">Sin WhatsApp</span>}

@@ -1,9 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../config/db");
-const PDFDocument = require("pdfkit");
-const path = require("path");
-const fs = require("fs");
+const { enviarFactura, fechaLarga } = require("../services/pdfFactura");
 
 /* ======================================================
    BUSCAR CLIENTES
@@ -474,119 +472,29 @@ router.get("/pdf/:id", (req, res) => {
         return res.status(500).send("Error consultando productos");
       }
 
-      const doc = new PDFDocument({
-        size: "A4",
-        margin: 40,
+      // Formato de factura comercial compartido (services/pdfFactura.js)
+      enviarFactura(res, {
+        tipo: "venta",                         // título y nota salen de Configuración → Datos de la empresa
+        titulo: "FACTURA DE VENTA",
+        numero: factura.id_factura,
+        archivo: `factura_${id_factura}.pdf`,
+        fechas: [
+          ["Fecha de venta", fechaLarga(factura.fecha_venta)],
+          ["Fecha de pago", fechaLarga(factura.fecha_cancelacion)],
+        ],
+        estado: factura.fecha_cancelacion ? ["PAGADA", "ok"] : ["PENDIENTE", "aviso"],
+        cliente: { nombre: factura.nombre, id: factura.id_cliente, direccion: factura.direccion, telefono: factura.telefono },
+        condiciones: [
+          ["Forma de pago", "Contado"],
+          ["Productos", String(productos.length)],
+          ["Unidades", productos.reduce((s, p) => s + (Number(p.cantidad) || 0), 0).toLocaleString("es-CO")],
+        ],
+        items: productos.map((p) => ({ descripcion: p.nombre, lote: p.id_lote, cantidad: p.cantidad, precio: p.precio_venta })),
+        conLote: true,
+      }).catch((error) => {
+        console.error("[pdf factura]", error);
+        if (!res.headersSent) res.status(500).send("No se pudo generar el PDF");
       });
-
-      res.setHeader("Content-Type", "application/pdf");
-      res.setHeader(
-        "Content-Disposition",
-        `inline; filename=factura_cancelada_${id_factura}.pdf`
-      );
-
-      doc.pipe(res);
-
-      const logoPathJpg = path.join(__dirname, "../../imagenes/logo.jpg");
-      const logoPathPng = path.join(__dirname, "../../imagenes/logo.png");
-
-      if (fs.existsSync(logoPathJpg)) {
-        doc.image(logoPathJpg, 40, 30, { width: 90 });
-      } else if (fs.existsSync(logoPathPng)) {
-        doc.image(logoPathPng, 40, 30, { width: 90 });
-      }
-
-      doc.fontSize(14).text("AGLO CANTOS", 150, 35);
-      doc.fontSize(9).text("Factura a Cancelar", 150, 55);
-      doc.text("Sistema de facturación", 150, 70);
-
-      doc.rect(390, 30, 160, 75).stroke();
-      doc.fontSize(12).text("COMPROBANTE", 405, 42, {
-        width: 130,
-        align: "center",
-      });
-      doc.fontSize(9).text(`No. ${factura.id_factura}`, 405, 65, {
-        width: 130,
-        align: "center",
-      });
-      doc.text(`Fecha: ${factura.fecha_cancelacion}`, 405, 82, {
-        width: 130,
-        align: "center",
-      });
-
-      doc.fontSize(11).text("DATOS DEL CLIENTE", 40, 135);
-      doc.fontSize(9);
-      doc.text(`Cliente: ${factura.nombre}`, 40, 155);
-      doc.text(`ID Cliente: ${factura.id_cliente}`, 40, 171);
-      doc.text(`Dirección: ${factura.direccion || ""}`, 40, 187);
-      doc.text(`Teléfono: ${factura.telefono || ""}`, 40, 203);
-
-      let y = 240;
-
-      doc.moveTo(40, y).lineTo(550, y).stroke();
-      y += 10;
-
-      doc.fontSize(9).font("Helvetica-Bold");
-      doc.text("Producto", 45, y);
-      doc.text("Lote", 250, y);
-      doc.text("Cant.", 310, y);
-      doc.text("V. Unitario", 370, y);
-      doc.text("Total", 480, y);
-
-      y += 15;
-      doc.moveTo(40, y).lineTo(550, y).stroke();
-      y += 10;
-
-      let subtotal = 0;
-
-      doc.font("Helvetica").fontSize(9);
-
-      productos.forEach((item) => {
-        const cantidad = Number(item.cantidad);
-        const precio = Number(item.precio_venta);
-        const total = cantidad * precio;
-        subtotal += total;
-
-        doc.text(item.nombre, 45, y, { width: 190 });
-        doc.text(String(item.id_lote), 250, y);
-        doc.text(String(cantidad), 310, y);
-        doc.text(precio.toLocaleString("es-CO"), 370, y, {
-          width: 80,
-          align: "right",
-        });
-        doc.text(total.toLocaleString("es-CO"), 470, y, {
-          width: 80,
-          align: "right",
-        });
-
-        y += 20;
-      });
-
-      doc.moveTo(40, y).lineTo(550, y).stroke();
-
-      y += 25;
-
-      doc.font("Helvetica-Bold").fontSize(11);
-      doc.text("TOTAL:", 365, y);
-      doc.rect(460, y - 5, 90, 22).stroke();
-      doc.text(subtotal.toLocaleString("es-CO"), 465, y, {
-        width: 80,
-        align: "right",
-      });
-
-      y += 60;
-
-      doc.font("Helvetica").fontSize(9);
-      doc.text("Firma Cliente: ___________________________", 40, y);
-      doc.text("Firma Responsable: ___________________________", 300, y);
-
-      y += 40;
-
-      doc.fontSize(8);
-      doc.text("Comprobante generado por el sistema.");
-      doc.text("Documento correspondiente a factura a cancelar.");
-
-      doc.end();
     });
   });
 });

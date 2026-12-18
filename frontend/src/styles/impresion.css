@@ -1,0 +1,94 @@
+/* Impresión en red: estación (pages/EstacionImpresion.jsx), sección de configuración y aviso flotante (utils/impresion.js) */
+
+/* aviso "Enviado a la impresora…" (cualquier pantalla) */
+.impresion-aviso { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); z-index: 3000; translate: -50% 0;
+  max-width: min(520px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 14px; font-size: 14px; font-weight: 600;
+  background: #17202b; color: #fff; box-shadow: 0 16px 40px rgba(0, 0, 0, .3); animation: imp-entra .25s ease both; transition: opacity .4s, translate .4s; }
+.impresion-aviso.aviso { background: #6b4a00; }
+.impresion-aviso.sale { opacity: 0; translate: -50% 10px; }
+@keyframes imp-entra { from { opacity: 0; translate: -50% 12px; } to { opacity: 1; translate: -50% 0; } }
+@media (max-width: 760px) { .impresion-aviso { bottom: calc(env(safe-area-inset-bottom) + 86px); } }
+
+/* marco donde se carga el PDF para imprimir: fuera de la vista, pero con tamaño (el visor de PDF no carga si mide 0) */
+.imp-marco { position: fixed; left: -10000px; top: 0; width: 900px; height: 700px; border: 0; }
+
+.imp-pagina { display: grid; gap: 14px; color: var(--text); }
+.imp-cabeza { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 14px 18px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+.imp-cabeza span { font: 700 10.5px 'DM Mono', monospace; letter-spacing: .12em; color: var(--accent); }
+.imp-cabeza h2 { margin: 2px 0; font-size: 22px; }
+.imp-cabeza p { margin: 0; color: var(--text-muted); font-size: 13.5px; max-width: 70ch; }
+.imp-cuerpo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.imp-pri, .imp-sec { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 0 16px; border-radius: 11px;
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none; }
+.imp-pri { border: 0; background: var(--accent); color: #1c1406; }
+.imp-sec { border: 1px solid var(--border); background: var(--surface2); color: var(--text); }
+.imp-pri:disabled, .imp-sec:disabled { opacity: .55; cursor: not-allowed; }
+
+.imp-estado { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 16px;
+  border: 1px solid var(--border); background: var(--surface); }
+.imp-estado-icono { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 18px; background: var(--surface2); color: var(--text-muted); }
+.imp-estado b { display: block; font-size: 18px; }
+.imp-estado small { display: block; color: var(--text-muted); font-size: 13px; margin-top: 2px; }
+.imp-estado .imp-ojo { color: var(--red); font-weight: 600; }
+.imp-estado-acciones { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.imp-estado.lista { border-color: var(--green); }
+.imp-estado.lista .imp-estado-icono { background: var(--green-bg); color: var(--green); }
+.imp-estado.imprimiendo { border-color: var(--accent); }
+.imp-estado.imprimiendo .imp-estado-icono { background: var(--accent-glow); color: var(--accent); animation: imp-pulso 1.1s ease-in-out infinite; }
+.imp-estado.error { border-color: var(--red); }
+.imp-estado.error .imp-estado-icono { background: var(--red-bg); color: var(--red); }
+@keyframes imp-pulso { 50% { transform: scale(1.06); } }
+
+.imp-tarjeta { padding: 14px 18px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; display: grid; gap: 10px; min-width: 0; }
+.imp-tarjeta h3 { margin: 0; font-size: 15px; }
+.imp-campos { display: grid; gap: 10px; }
+.imp-campos label { display: grid; gap: 5px; }
+.imp-campos label > span { font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
+.imp-campos input { padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font: inherit; font-size: 14px; }
+.imp-nota { margin: 0; color: var(--text-muted); font-size: 13px; }
+.imp-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 340px; overflow: auto; }
+.imp-lista li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--surface2); }
+.imp-lista li > div { display: grid; min-width: 0; }
+.imp-lista b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-lista small { font-size: 12px; color: var(--text-muted); }
+.imp-chip { flex: none; min-width: 84px; text-align: center; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; text-transform: capitalize;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); }
+.imp-chip.impreso { background: var(--green-bg); color: var(--green); border-color: transparent; }
+.imp-chip.imprimiendo, .imp-chip.pendiente { background: var(--accent-glow); color: var(--accent); border-color: transparent; }
+.imp-chip.error, .imp-chip.cancelado { background: var(--red-bg); color: var(--red); border-color: transparent; }
+.imp-ayuda ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13.5px; }
+.imp-ayuda code { display: block; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--surface2); border: 1px solid var(--border);
+  font: 12px 'DM Mono', monospace; overflow-wrap: anywhere; user-select: all; }
+.imp-ayuda small code { display: inline; padding: 1px 5px; margin: 0; }
+.imp-ayuda > small { color: var(--text-muted); font-size: 12.5px; }
+
+/* sección en Configuración → Datos de la empresa */
+.imp-config { display: grid; gap: 12px; }
+.imp-config-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.imp-interruptor { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 700; font-size: 14px; }
+.imp-interruptor input { appearance: none; width: 46px; height: 26px; border-radius: 999px; background: var(--border); position: relative; cursor: pointer; transition: background .2s; margin: 0; }
+.imp-interruptor input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .2s; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.imp-interruptor input:checked { background: var(--green); }
+.imp-interruptor input:checked::after { left: 23px; }
+.imp-estaciones { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.imp-estaciones li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); }
+.imp-estaciones li.defecto { border-color: var(--accent); }
+.imp-punto { width: 10px; height: 10px; border-radius: 50%; background: var(--text-muted); }
+.imp-punto.en-linea { background: var(--green); box-shadow: 0 0 0 4px var(--green-bg); }
+.imp-estaciones b { display: block; font-size: 14px; }
+.imp-estaciones small { display: block; font-size: 12px; color: var(--text-muted); }
+.imp-estaciones-acciones { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.imp-estaciones-acciones button { min-height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.imp-estaciones-acciones .borrar { color: var(--red); }
+.imp-etq-defecto { font-size: 11px; font-weight: 800; color: var(--accent); }
+
+@media (max-width: 900px) {
+  .imp-cuerpo { grid-template-columns: 1fr; }
+  .imp-estado { grid-template-columns: auto 1fr; }
+  .imp-estado-acciones { grid-column: 1 / -1; justify-content: flex-start; }
+  .imp-estaciones li { grid-template-columns: auto 1fr; }
+  .imp-estaciones-acciones { grid-column: 1 / -1; justify-content: flex-start; }
+}
+.imp-config-cabeza h3 { margin: 0; font-size: 15px; color: var(--text); }
+.imp-config-cabeza p { margin: 2px 0 0; color: var(--text-muted); font-size: 13px; line-height: 1.45; max-width: 75ch; }

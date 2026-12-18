@@ -535,7 +535,7 @@ function roundedPanel(doc, x, y, width, height, radius, fill, stroke = null, lin
 
 const PDF_THEMES = {
   color: {
-    background: '#f7f1e8',
+    background: '#ffffff',
     panel: '#fffaf4',
     panelAlt: '#f1e4d0',
     border: '#d7c6b2',
@@ -553,7 +553,13 @@ const PDF_THEMES = {
     footer: '#efe3d3',
     footerStroke: '#d9c6b2',
     cutLine: '#9f8466',
-    pieces: ['#e6c16d', '#d99773', '#c7d79f', '#97c6c7', '#baa9dc', '#e5b5c3', '#d8c49d', '#a7c5a6'],
+    // tablero estilo SketchCut; misma paleta y orden que PALETA_SKETCH en frontend/src/components/TableroSketch.jsx
+    pieces: ['#ffd98a', '#d9f7a6', '#ffc88f', '#fff59d', '#ffb9a6', '#c9f2d2', '#ffc4c4', '#f0f7a0', '#ffcf6e', '#d4f5ec', '#ffdcb8', '#e2f7b5'],
+    dim: '#1f3fd8',
+    waste: '#e0413a',
+    kerf: '#8d8d8d',
+    frame: '#3a3a3a',
+    pieceStroke: '#262626',
   },
   bn: {
     background: '#ffffff',
@@ -574,24 +580,15 @@ const PDF_THEMES = {
     footer: '#f8f8f8',
     footerStroke: '#d7d7d7',
     cutLine: '#9d9d9d',
-    pieces: ['#ededed', '#dcdcdc', '#cbcbcb', '#bbbbbb', '#ababab', '#9b9b9b', '#8b8b8b', '#7b7b7b'],
+    // mismo dibujo que SketchCut en grises claros: poca tinta y números negros legibles
+    pieces: ['#ffffff', '#f1f1f1', '#e6e6e6', '#f7f7f7', '#ebebeb', '#fafafa', '#e1e1e1', '#f4f4f4', '#ececec', '#fdfdfd', '#e8e8e8', '#f3f3f3'],
+    dim: '#111111',
+    waste: '#666666',
+    kerf: '#9a9a9a',
+    frame: '#222222',
+    pieceStroke: '#111111',
   },
 };
-
-function drawBadge(doc, x, y, label, value, theme, width = 136) {
-  roundedPanel(doc, x, y, width, 32, 10, theme.panelAlt, theme.border, 1);
-  doc.fillColor(theme.muted).font('Helvetica').fontSize(7).text(label, x + 10, y + 7, { width: width - 20 });
-  doc.fillColor(theme.text).font('Helvetica-Bold').fontSize(9).text(value, x + 10, y + 16, { width: width - 20 });
-}
-
-function drawMetricCard(doc, x, y, width, label, value, help, theme) {
-  roundedPanel(doc, x, y, width, 40, 10, theme.panel, theme.border, 1);
-  doc.fillColor(theme.muted).font('Helvetica').fontSize(7).text(label, x + 10, y + 7, { width: width - 20 });
-  doc.fillColor(theme.text).font('Helvetica-Bold').fontSize(13).text(value, x + 10, y + 16, { width: width - 20 });
-  if (help) {
-    doc.fillColor(theme.muted).font('Helvetica').fontSize(6.5).text(help, x + 10, y + 29, { width: width - 20 });
-  }
-}
 
 
 function colorIndexForCode(value, length) {
@@ -646,193 +643,185 @@ function drawCantoEdge(doc, edge, x, y, w, h, type, theme) {
   doc.restore();
 }
 
-function drawPieceDimensionLabels(doc, placement, x, y, w, h, theme) {
-  const horizontal = `${Math.round(numberOr(placement.width))}`;
-  const vertical = `${Math.round(numberOr(placement.height))}`;
-  const minSide = Math.min(w, h);
-  const dimFont = clampFont(minSide / 3.9, 5.8, 9.2);
-  const codeFont = clampFont(minSide / 3.2, 6.5, 11.5);
+// Tamaño de letra lo más grande posible (hasta `max`) para que `text` quepa en maxW × maxH.
+// Las hojas se imprimen y se leen en el taller: los números deben verse grandes.
+function fitFont(doc, text, font, maxW, maxH, min, max) {
+  let size = clampFont(maxH, min, max);
+  doc.font(font).fontSize(size);
+  const width = doc.widthOfString(text);
+  if (width > maxW && width > 0) size = Math.max(min, size * (maxW / width));
+  return size;
+}
 
-  // Número de pieza al centro. Siempre completo, nunca con puntos suspensivos.
-  doc.fillColor(theme.text).font('Helvetica-Bold').fontSize(codeFont)
-    .text(`#${placement.codigo || ''}`, x + 3, y + Math.max(3, h / 2 - codeFont / 2), {
-      width: Math.max(1, w - 6),
-      align: 'center',
-      lineBreak: false,
-    });
+// ── Tablero estilo SketchCut (igual que frontend/src/components/TableroSketch.jsx) ──
+// ancho arriba al centro y alto parado a la izquierda (azul en piezas, rojo en sobrantes); "#código" abajo a la derecha.
+function sketchMedidas(doc, x, y, w, h, ancho, alto, color, base, cantoArriba = false, cantoIzq = false) {
+  const font = 'Helvetica';
+  const dy = cantoArriba ? 3 : 1.2;                      // deja ver la línea de canto
+  const dx = cantoIzq ? 3 : 1;
+  const fw = fitFont(doc, ancho, font, w - 3, Math.min(base, h * 0.42), 0, base);
+  if (fw >= 4.5) {
+    doc.fillColor(color).font(font).fontSize(fw).text(ancho, x, y + dy, { width: w, align: 'center', lineBreak: false });
+  }
+  const fh = fitFont(doc, alto, font, h - 3, Math.min(base, w * 0.42), 0, base);
+  if (fh >= 4.5) {
+    doc.font(font).fontSize(fh);
+    const tw = doc.widthOfString(alto);
+    const cx = x + dx + fh * 0.5;
+    const cy = y + h / 2;
+    doc.save();
+    doc.rotate(-90, { origin: [cx, cy] });
+    doc.fillColor(color).text(alto, cx - tw / 2, cy - fh * 0.42, { lineBreak: false });
+    doc.restore();
+  }
+}
 
-  // Medida horizontal sobre el lateral inferior, estilo plano técnico.
-  const horizontalWidth = Math.max(18, Math.min(w - 6, doc.widthOfString(horizontal) + 10));
-  const hx = x + (w - horizontalWidth) / 2;
-  const hy = y + h - dimFont - 3;
+function sketchRayado(doc, x, y, w, h, theme) {
   doc.save();
-  doc.fillColor(theme.panel).rect(hx, hy - 1, horizontalWidth, dimFont + 3).fill();
-  doc.fillColor(theme.text).font('Helvetica').fontSize(dimFont)
-    .text(horizontal, hx, hy, { width: horizontalWidth, align: 'center', lineBreak: false });
+  doc.rect(x, y, w, h).fill('#ffffff');
+  doc.rect(x, y, w, h).clip();
+  doc.lineWidth(0.5).strokeColor(theme.waste).opacity(0.85);
+  const paso = 9;
+  for (let d = -h; d < w + h; d += paso) doc.moveTo(x + d, y + h).lineTo(x + d + h, y).stroke();
+  doc.restore();
+  doc.save();
+  doc.lineWidth(0.4).strokeColor('#6a6a6a').rect(x, y, w, h).stroke();
+  doc.restore();
+}
+
+function drawSketchBoard(doc, project, board, originX, originY, scale, theme) {
+  const W = numberOr(project.lamina_largo_mm, 2440);
+  const H = numberOr(project.lamina_ancho_mm, 1830);
+  const m = numberOr(project.margen_mm, 0);
+  const base = Math.max(W, H) * 0.027 * scale;                 // ≈ 66 mm de la lámina, como SketchCut
+  const placements = Array.isArray(board?.placements) ? board.placements : [];
+  const offcuts = board?.cutPlan?.offcuts?.length ? board.cutPlan.offcuts : [{ x: m, y: m, w: W - 2 * m, h: H - 2 * m }];
+
+  // marco gris de la lámina; lo gris que queda entre piezas es el kerf
+  doc.save();
+  doc.rect(originX, originY, W * scale, H * scale).fill(theme.kerf);
+  doc.lineWidth(1.8).strokeColor(theme.frame).rect(originX + 0.9, originY + 0.9, W * scale - 1.8, H * scale - 1.8).stroke();
   doc.restore();
 
-  // Medida vertical parada sobre el lateral izquierdo, igual al lenguaje de SketchCut.
-  // Se imprime siempre, incluso cuando el ancho físico de la pieza es muy pequeño.
-  const verticalTextWidth = doc.widthOfString(vertical);
-  const labelWidth = Math.max(20, verticalTextWidth + 10);
-  const cx = x + Math.min(8, Math.max(4, w * 0.11));
-  const cy = y + h / 2;
-  doc.save();
-  doc.rotate(-90, { origin: [cx, cy] });
-  doc.fillColor(theme.panel).rect(cx - labelWidth / 2, cy - dimFont - 2, labelWidth, dimFont + 4).fill();
-  doc.fillColor(theme.text).font('Helvetica').fontSize(dimFont)
-    .text(vertical, cx - labelWidth / 2, cy - dimFont - 1, {
-      width: labelWidth,
-      align: 'center',
-      lineBreak: false,
-    });
-  doc.restore();
+  offcuts.forEach((r) => {
+    const x = originX + r.x * scale; const y = originY + r.y * scale;
+    const w = r.w * scale; const h = r.h * scale;
+    sketchRayado(doc, x, y, w, h, theme);
+    if (r.w >= 40 && r.h >= 40) sketchMedidas(doc, x, y, w, h, String(Math.round(r.w)), String(Math.round(r.h)), theme.waste, base * 0.8);
+  });
+
+  placements.forEach((p) => {
+    const x = originX + numberOr(p.x, 0) * scale;
+    const y = originY + numberOr(p.y, 0) * scale;
+    const w = numberOr(p.width, 0) * scale;
+    const h = numberOr(p.height, 0) * scale;
+    doc.save();
+    doc.lineWidth(0.7).rect(x, y, w, h).fillAndStroke(theme.pieces[colorIndexForCode(p.codigo, theme.pieces.length)], theme.pieceStroke);
+    doc.restore();
+
+    const cantos = placementCantos(p);
+    ['top', 'bottom', 'left', 'right'].forEach((edge) => drawCantoEdge(doc, edge, x, y, w, h, cantos[edge], theme));
+
+    sketchMedidas(doc, x, y, w, h, String(Math.round(numberOr(p.width))), String(Math.round(numberOr(p.height))), theme.dim, base,
+      cantos.top && cantos.top !== 'NINGUNO', cantos.left && cantos.left !== 'NINGUNO');
+
+    // "#código" abajo a la derecha; si la pieza va girada, la flechita ↻ de SketchCut a su izquierda
+    const texto = `#${p.codigo || ''}${p.veta === 'FIJA' ? ' V' : ''}`;
+    const fc = fitFont(doc, texto, 'Helvetica', w * (p.rotated ? 0.5 : 0.62), Math.min(base * 0.92, h * 0.4), 0, base * 0.92);
+    if (fc >= 4.5) {
+      const abajo = cantos.bottom && cantos.bottom !== 'NINGUNO' ? 2.6 : 1.2;
+      const derecha = cantos.right && cantos.right !== 'NINGUNO' ? 4 : 2;
+      doc.fillColor('#111111').font('Helvetica').fontSize(fc)
+        .text(texto, x, y + h - fc * 0.95 - abajo, { width: w - derecha, align: 'right', lineBreak: false });
+      if (p.rotated) {
+        const r = fc * 0.3;
+        const cx = x + w - derecha - doc.widthOfString(texto) - r - 3;
+        const cy = y + h - abajo - fc * 0.42;
+        doc.save();
+        doc.lineWidth(Math.max(0.5, fc * 0.07)).strokeColor('#777777')
+          .path(`M ${cx + r} ${cy} A ${r} ${r} 0 1 1 ${cx} ${cy - r}`).stroke();
+        doc.path(`M ${cx - r * 0.45} ${cy - r * 1.45} L ${cx + r * 0.25} ${cy - r} L ${cx - r * 0.45} ${cy - r * 0.55} Z`).fill('#777777');
+        doc.restore();
+      }
+    }
+  });
 }
 
 function drawBoardPage(doc, project, board, boardNumber, boardCount, result, mode = 'color') {
   const theme = PDF_THEMES[mode] || PDF_THEMES.color;
   const pageWidth = doc.page.width;
   const pageHeight = doc.page.height;
-  const pageMargin = 18;
-  const headerHeight = 100;
-  const footerHeight = 72;
+  const pageMargin = 16;
+  const headerHeight = 54;
+  const footerHeight = 40;
   const headerY = pageMargin;
-  const contentY = pageMargin + headerHeight + 10;
+  const contentY = pageMargin + headerHeight + 22;   // espacio para la cota del largo
   const footerY = pageHeight - pageMargin - footerHeight;
   const availableWidth = pageWidth - pageMargin * 2;
-  const availableHeight = footerY - contentY - 10;
+  const availableHeight = footerY - contentY - 8;
   const boardOuterWidth = numberOr(project.lamina_largo_mm, 2440);
   const boardOuterHeight = numberOr(project.lamina_ancho_mm, 1830);
-  const scale = Math.min(availableWidth / boardOuterWidth, availableHeight / boardOuterHeight);
+  const scale = Math.min((availableWidth - 70) / boardOuterWidth, availableHeight / boardOuterHeight);
   const boardWidth = boardOuterWidth * scale;
   const boardHeight = boardOuterHeight * scale;
   const originX = pageMargin + (availableWidth - boardWidth) / 2;
   const originY = contentY + (availableHeight - boardHeight) / 2;
-  const usableX = originX + numberOr(project.margen_mm, 0) * scale;
-  const usableY = originY + numberOr(project.margen_mm, 0) * scale;
-  const usableW = Math.max(0, boardOuterWidth - numberOr(project.margen_mm, 0) * 2) * scale;
-  const usableH = Math.max(0, boardOuterHeight - numberOr(project.margen_mm, 0) * 2) * scale;
   const placements = Array.isArray(board?.placements) ? board.placements : [];
   const occupancy = boardAreaOccupancy(board, project);
 
   roundedPanel(doc, 0, 0, pageWidth, pageHeight, 0, theme.background);
-  roundedPanel(doc, pageMargin, headerY, availableWidth, headerHeight, 16, theme.panel, theme.border, 1);
-
-  doc.fillColor(theme.accent).font('Helvetica-Bold').fontSize(8)
-    .text('PRODUCCIÓN · ORDEN DE CORTE', pageMargin + 18, headerY + 14);
-  doc.fillColor(theme.text).font('Helvetica-Bold').fontSize(18)
-    .text(project.nombre || 'Despiece de producción', pageMargin + 18, headerY + 28, {
-      width: availableWidth - 230,
-      ellipsis: true,
+  // Encabezado compacto: a la izquierda qué es, a la derecha los datos de esta lámina (sin montarse uno sobre otro)
+  roundedPanel(doc, pageMargin, headerY, availableWidth, headerHeight, 12, theme.panel, theme.border, 1);
+  const badgeW = 92;
+  const badgesX = pageWidth - pageMargin - 10 - badgeW * 4 - 6 * 3;
+  const titleW = badgesX - (pageMargin + 14) - 12;
+  doc.fillColor(theme.accent).font('Helvetica-Bold').fontSize(7.5)
+    .text(`PRODUCCIÓN · ORDEN DE CORTE · ${project.codigo || ''}`, pageMargin + 14, headerY + 8, { width: titleW, lineBreak: false, ellipsis: true });
+  doc.fillColor(theme.text).font('Helvetica-Bold').fontSize(15)
+    .text(`${project.nombre || 'Despiece de producción'}${project.cliente ? ` · ${project.cliente}` : ''}`, pageMargin + 14, headerY + 18, {
+      width: titleW, lineBreak: false, ellipsis: true,
     });
-  doc.fillColor(theme.muted).font('Helvetica').fontSize(9)
-    .text(`${project.codigo || ''}${project.cliente ? ` · ${project.cliente}` : ''}`, pageMargin + 18, headerY + 50, {
-      width: availableWidth - 240,
-      ellipsis: true,
-    })
-    .text(`${project.material || 'Material sin definir'} · ${numberOr(project.espesor_mm, 0)} mm · Lámina ${mm(project.lamina_largo_mm)} × ${mm(project.lamina_ancho_mm)}`,
-      pageMargin + 18, headerY + 64, { width: availableWidth - 240, ellipsis: true });
-
-  drawBadge(doc, pageWidth - pageMargin - 150, headerY + 14, 'HOJA', `${boardNumber} de ${boardCount}`, theme, 150);
-  drawBadge(doc, pageWidth - pageMargin - 150, headerY + 50, 'ESTILO PDF', mode === 'bn' ? 'Blanco y negro' : 'Color', theme, 150);
-
-  const metricWidth = (availableWidth - 18 * 5) / 4;
-  const metricY = headerY + headerHeight - 52;
-  drawMetricCard(doc, pageMargin + 18, metricY, metricWidth, 'Piezas en lámina', String(placements.length), 'Referencias ubicadas', theme);
-  drawMetricCard(doc, pageMargin + 18 + metricWidth + 18, metricY, metricWidth, 'Área ocupada', percent(occupancy), 'En esta lámina', theme);
-  drawMetricCard(doc, pageMargin + 18 + (metricWidth + 18) * 2, metricY, metricWidth, 'Cortes internos', `${board?.cuts?.verticalCuts?.length || 0} V · ${board?.cuts?.horizontalCuts?.length || 0} H`, 'Líneas sugeridas', theme);
-  drawMetricCard(doc, pageMargin + 18 + (metricWidth + 18) * 3, metricY, metricWidth, 'Longitud corte', `${meters(sumBoardCuts(board))} m`, 'Estimación operativa', theme);
-
-  roundedPanel(doc, originX - 10, originY - 10, boardWidth + 20, boardHeight + 20, 16, theme.panel, theme.border, 1);
-  roundedPanel(doc, originX, originY, boardWidth, boardHeight, 12, theme.boardFill, theme.boardStroke, 1.2);
-
-  if (usableW > 0 && usableH > 0) {
-    roundedPanel(doc, usableX, usableY, usableW, usableH, 8, theme.usableFill, theme.usableStroke, 0.9);
-    doc.save();
-    doc.dash(6, { space: 4 })
-      .lineWidth(0.7)
-      .strokeColor(theme.usableStroke)
-      .roundedRect(usableX, usableY, usableW, usableH, 8)
-      .stroke();
-    doc.undash();
-    doc.restore();
-  }
-
-  doc.fillColor(theme.muted).font('Helvetica').fontSize(7)
-    .text(`${mm(project.lamina_largo_mm)} de largo`, originX + boardWidth / 2 - 40, originY - 18, { width: 80, align: 'center' })
-    .text(`${mm(project.lamina_ancho_mm)} de ancho`, originX - 50, originY + boardHeight / 2 - 4, { width: 42, align: 'center' });
-
-  if (board?.cuts?.verticalCuts?.length || board?.cuts?.horizontalCuts?.length) {
-    doc.save();
-    doc.dash(3, { space: 3 }).lineWidth(0.8).strokeColor(theme.cutLine);
-    (board.cuts?.verticalCuts || []).forEach((value) => {
-      const x = originX + numberOr(value, 0) * scale;
-      doc.moveTo(x, usableY).lineTo(x, usableY + usableH).stroke();
-    });
-    (board.cuts?.horizontalCuts || []).forEach((value) => {
-      const y = originY + numberOr(value, 0) * scale;
-      doc.moveTo(usableX, y).lineTo(usableX + usableW, y).stroke();
-    });
-    doc.undash();
-    doc.restore();
-  }
-
-  placements.forEach((placement, index) => {
-    const x = originX + numberOr(placement.x, 0) * scale;
-    const y = originY + numberOr(placement.y, 0) * scale;
-    const w = numberOr(placement.width, 0) * scale;
-    const h = numberOr(placement.height, 0) * scale;
-    const fill = theme.pieces[colorIndexForCode(placement.codigo, theme.pieces.length)];
-
-    // Las piezas se dibujan como rectángulos técnicos: poco radio y borde definido.
-    roundedPanel(doc, x, y, w, h, 1.5, fill, theme.boardStroke, 0.75);
-
-    const cantos = placementCantos(placement);
-    drawCantoEdge(doc, 'top', x, y, w, h, cantos.top, theme);
-    drawCantoEdge(doc, 'bottom', x, y, w, h, cantos.bottom, theme);
-    drawCantoEdge(doc, 'left', x, y, w, h, cantos.left, theme);
-    drawCantoEdge(doc, 'right', x, y, w, h, cantos.right, theme);
-
-    drawPieceDimensionLabels(doc, placement, x, y, w, h, theme);
+  doc.fillColor(theme.muted).font('Helvetica').fontSize(8.5)
+    .text(`${project.material || 'Material sin definir'} · ${numberOr(project.espesor_mm, 0)} mm · Lámina ${mm(project.lamina_largo_mm)} × ${mm(project.lamina_ancho_mm)} · Medidas en mm`,
+      pageMargin + 14, headerY + 37, { width: titleW, lineBreak: false, ellipsis: true });
+  [
+    ['HOJA', `${boardNumber} de ${boardCount}`],
+    ['PIEZAS', String(placements.length)],
+    ['ÁREA OCUPADA', percent(occupancy)],
+    ['CORTES', `${board?.cuts?.verticalCuts?.length || 0} V · ${board?.cuts?.horizontalCuts?.length || 0} H`],
+  ].forEach(([label, value], i) => {
+    const bx = badgesX + i * (badgeW + 6);
+    roundedPanel(doc, bx, headerY + 8, badgeW, headerHeight - 16, 8, i === 0 ? theme.accentSoft : theme.panelAlt, theme.border, 0.8);
+    doc.fillColor(theme.muted).font('Helvetica').fontSize(6.5).text(label, bx + 8, headerY + 13, { width: badgeW - 16, lineBreak: false });
+    doc.fillColor(theme.text).font('Helvetica-Bold').fontSize(14).text(value, bx + 8, headerY + 23, { width: badgeW - 16, lineBreak: false, ellipsis: true });
   });
 
-  roundedPanel(doc, pageMargin, footerY, availableWidth, footerHeight, 14, theme.footer, theme.footerStroke, 1);
-  doc.fillColor(theme.text).font('Helvetica-Bold').fontSize(8)
-    .text('CORTES SUGERIDOS', pageMargin + 14, footerY + 10)
-    .text('RECOMENDACIÓN OPERATIVA', pageMargin + availableWidth - 190, footerY + 10, { width: 176, align: 'left' });
+  // El tablero se dibuja igual que en SketchCut (y que la vista previa de la página)
+  drawSketchBoard(doc, project, board, originX, originY, scale, theme);
 
+  doc.fillColor(theme.text).font('Helvetica-Bold').fontSize(11)
+    .text(`${mm(project.lamina_largo_mm)} de largo`, originX + boardWidth / 2 - 80, originY - 16, { width: 160, align: 'center' })
+    .text(`${mm(project.lamina_ancho_mm)}`, originX - 62, originY + boardHeight / 2 - 13, { width: 56, align: 'right' });
+  doc.fillColor(theme.muted).font('Helvetica').fontSize(8)
+    .text('de ancho', originX - 62, originY + boardHeight / 2 + 1, { width: 56, align: 'right' });
+
+  // Pie compacto: cortes sugeridos a la izquierda, convención de cantos y página a la derecha
+  roundedPanel(doc, pageMargin, footerY, availableWidth, footerHeight, 10, theme.footer, theme.footerStroke, 1);
+  const notesW = 250;
+  const cutsW = availableWidth - notesW - 36;
+  [['CORTES V:', board?.cuts?.verticalCuts, 8], ['CORTES H:', board?.cuts?.horizontalCuts, 22]].forEach(([label, cuts, dy]) => {
+    doc.fillColor(theme.text).font('Helvetica-Bold').fontSize(7.5).text(label, pageMargin + 12, footerY + dy, { lineBreak: false });
+    doc.fillColor(theme.muted).font('Helvetica').fontSize(7.5);
+    let texto = joinCutList(cuts || []);
+    while (texto.length > 4 && doc.widthOfString(texto) > cutsW - 44) texto = `${texto.slice(0, texto.lastIndexOf(' ·'))} …`.replace(/ … …$/, ' …');
+    doc.text(texto, pageMargin + 56, footerY + dy, { lineBreak: false });
+  });
+  const notesX = pageMargin + availableWidth - notesW - 12;
+  doc.fillColor(theme.text).font('Helvetica').fontSize(7.5)
+    .text('Canto rígido = línea continua gruesa · flexible = segmentada', notesX, footerY + 8, { width: notesW, align: 'right', lineBreak: false });
   doc.fillColor(theme.muted).font('Helvetica').fontSize(7)
-    .text(`Verticales: ${joinCutList(board?.cuts?.verticalCuts || [])}`, pageMargin + 14, footerY + 24, {
-      width: availableWidth - 230,
-      height: 15,
-      ellipsis: true,
-    })
-    .text(`Horizontales: ${joinCutList(board?.cuts?.horizontalCuts || [])}`, pageMargin + 14, footerY + 38, {
-      width: availableWidth - 230,
-      height: 15,
-      ellipsis: true,
-    });
-
-  doc.fillColor(theme.muted).font('Helvetica').fontSize(7)
-    .text(
-      'Canto rígido = línea continua gruesa · Canto flexible = línea segmentada. Las medidas horizontales y verticales se leen sobre los laterales de cada pieza. Siempre valida veta y secuencia real antes de cortar.',
-      pageMargin + availableWidth - 190,
-      footerY + 24,
-      { width: 176, align: 'left' }
-    );
-
-  doc.fillColor(theme.muted).font('Helvetica').fontSize(6.5)
-    .text(`Página ${boardNumber} / ${boardCount}`, pageWidth - pageMargin - 70, pageHeight - pageMargin - 10, { width: 70, align: 'right' });
-
-  if (result?.summary?.boardCount) {
-    doc.fillColor(theme.muted).font('Helvetica').fontSize(6.5)
-      .text(
-        `Global: ${result.summary.boardCount} láminas · ${percent(result.summary.efficiencyPct)} de aprovechamiento · ${meters(result.summary.cutLengthMmEstimated)} m estimados`,
-        pageMargin,
-        pageHeight - pageMargin - 10,
-        { width: availableWidth - 85, align: 'left' }
-      );
-  }
+    .text(`${result?.summary?.boardCount ? `${result.summary.boardCount} láminas · ${percent(result.summary.efficiencyPct)} aprovech. · ` : ''}${meters(sumBoardCuts(board))} m de corte · Página ${boardNumber}/${boardCount}`,
+      notesX, footerY + 22, { width: notesW, align: 'right', lineBreak: false });
 }
 
 router.get('/:id/pdf', async (req, res) => {

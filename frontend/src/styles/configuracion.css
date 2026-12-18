@@ -1,0 +1,55 @@
+/* Configuración → Datos de la empresa */
+.cfg-page { display: grid; gap: 14px; }
+.cfg-cargando { color: var(--text-muted); }
+.cfg-cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 14px 18px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.cfg-cabeza span { font: 700 11px 'DM Mono', monospace; letter-spacing: .12em; color: var(--accent); }
+.cfg-cabeza h2 { margin: 2px 0; font-size: 22px; color: var(--text); }
+.cfg-cabeza p { margin: 0; color: var(--text-muted); font-size: 13.5px; }
+.cfg-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.cfg-pri, .cfg-sec { min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.cfg-pri { border: 0; background: var(--accent); color: #1c1406; }
+.cfg-sec { border: 1px solid var(--border); background: var(--surface2); color: var(--text); }
+.cfg-pri:disabled, .cfg-sec:disabled { opacity: .55; cursor: not-allowed; }
+.cfg-aviso { padding: 10px 14px; border-radius: 10px; font-size: 13.5px; border: 1px solid; }
+.cfg-aviso.ok { background: var(--green-bg); border-color: var(--green); color: var(--text); }
+.cfg-aviso.error { background: var(--red-bg); border-color: var(--red); color: var(--text); }
+.cfg-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: start; }
+.cfg-form { display: grid; gap: 12px; }
+.cfg-seccion { padding: 14px 18px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.cfg-seccion h3 { margin: 0; font-size: 15px; color: var(--text); }
+.cfg-seccion > p { margin: 2px 0 12px; color: var(--text-muted); font-size: 12.5px; }
+.cfg-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; }
+.cfg-campos label { display: grid; gap: 5px; }
+.cfg-campos label.largo { grid-column: 1 / -1; }
+.cfg-campos label > span { font-size: 12.5px; color: var(--text-muted); font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.cfg-cambio { font-style: normal; font-size: 10.5px; color: var(--accent); font-weight: 700; }
+.cfg-campos input, .cfg-campos textarea { width: 100%; box-sizing: border-box; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border);
+  background: var(--surface2); color: var(--text); font: inherit; font-size: 14px; resize: vertical; }
+.cfg-campos input:focus, .cfg-campos textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+
+/* vista previa: imita el encabezado del PDF (colores fijos, como el papel) */
+.cfg-vista { position: sticky; top: 70px; display: grid; gap: 8px; }
+.cfg-vista-etq { font: 700 10.5px 'DM Mono', monospace; letter-spacing: .12em; color: var(--text-muted); }
+.cfg-vista-ayuda { color: var(--text-muted); font-size: 11.5px; line-height: 1.45; }
+.cfg-hoja { background: #fff; color: #1c1f22; border-radius: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, .16); overflow: hidden; padding-bottom: 14px; font-family: Arial, Helvetica, sans-serif; }
+.cfg-franja { height: 6px; background: #1f4f49; box-shadow: 0 2px 0 #7fa9a2; }
+.cfg-hoja-cabeza { display: grid; grid-template-columns: 1fr 140px; gap: 10px; padding: 14px 14px 10px; }
+.cfg-marca { display: grid; gap: 2px; align-content: start; min-width: 0; }
+.cfg-marca img { width: 120px; height: auto; margin-bottom: 4px; border-bottom: 1px solid #1f4f49; padding-bottom: 4px; }
+.cfg-marca b { color: #1f4f49; font-size: 10px; letter-spacing: .2em; }
+.cfg-marca small { font-size: 9.5px; color: #1c1f22; overflow-wrap: anywhere; }
+.cfg-marca em { font-size: 9px; color: #5f676e; }
+.cfg-doc { border: 1px solid #d5dbe0; border-radius: 6px; overflow: hidden; align-self: start; }
+.cfg-doc > div { background: #1f4f49; color: #fff; font-weight: 700; font-size: 10px; letter-spacing: .08em; text-align: center; padding: 6px 4px; }
+.cfg-doc p { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 5px 8px; }
+.cfg-doc small { font-size: 8px; color: #5f676e; letter-spacing: .06em; }
+.cfg-doc b { font-size: 16px; }
+.cfg-doc i { font-style: normal; font-size: 8.5px; font-weight: 700; color: #1d7a52; background: #e3f3ea; padding: 2px 7px; border-radius: 999px; }
+.cfg-hoja-cuerpo { display: grid; gap: 5px; padding: 6px 14px; }
+.cfg-hoja-cuerpo span { height: 9px; border-radius: 2px; background: #f0f3f4; }
+.cfg-hoja-cuerpo span:first-child { background: #1f4f49; height: 11px; }
+.cfg-hoja-nota { margin: 8px 14px 0; font-size: 9.5px; color: #5f676e; display: grid; gap: 2px; }
+.cfg-hoja-nota b { color: #1f4f49; font-size: 8.5px; letter-spacing: .1em; }
+.cfg-hoja-pie { margin: 10px 14px 0; text-align: center; font-size: 9.5px; color: #5f676e; }
+@media (max-width: 1100px) { .cfg-cuerpo { grid-template-columns: 1fr; } .cfg-vista { position: static; } }

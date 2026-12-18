@@ -3,9 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: usa toda la pantalla en teléfonos con muesca (los bordes seguros se respetan con env(safe-area-inset-*)) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Trazo · Aglocantos</title>
-    <meta name="description" content="Trazo: del cuaderno al corte. Lectura de listas manuscritas y optimizador de despiece." />
+    <meta name="description" content="Trazo: punto de venta y optimizador de corte de Aglocantos." />
+    <!-- se puede instalar en el celular ("Agregar a pantalla de inicio") y abre como app -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1c160e" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Trazo" />
+    <link rel="apple-touch-icon" href="/icono-180.png" />
     <script>try{var t=localStorage.getItem("trazo_tema")||"light";document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
   </head>
   <body>

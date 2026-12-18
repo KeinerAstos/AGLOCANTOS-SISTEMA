@@ -5,6 +5,7 @@ import Logo from "../components/Logo.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 import AtajosTeclado from "../components/AtajosTeclado.jsx";
 import Icono from "../components/Icono.jsx";
+import { estadoImpresion } from "../utils/impresion.js";
 
 // Grupos del menú lateral. Solo uno abierto a la vez; al navegar se abre el grupo de la página actual.
 // "icono" es un nombre de components/Icono.jsx (íconos de línea de un solo color).
@@ -32,6 +33,18 @@ const GRUPOS = [
     { to: "/app/reportes", icono: "barras", titulo: "Reportes" },
     { to: "/app/historial-ventas", icono: "calendario", titulo: "Ventas del día a día" },
   ] },
+  { id: "configuracion", titulo: "Configuración", icono: "engranaje", items: [
+    { to: "/app/configuracion", icono: "empresa", titulo: "Datos de la empresa" },
+    { to: "/app/estacion-impresion", icono: "impresora", titulo: "Estación de impresión" },
+  ] },
+];
+
+// Barra de pestañas inferior (solo en el celular): lo que más se usa a un toque; "Más" abre el menú completo.
+const PESTANAS = [
+  { to: "/app/ventas", icono: "recibo", titulo: "Ventas" },
+  { to: "/app/fianzas", icono: "tarjeta", titulo: "Crédito" },
+  { to: "/app/inventario", icono: "caja", titulo: "Inventario" },
+  { to: "/app/produccion/despieces", icono: "tijeras", titulo: "Corte" },
 ];
 
 const CLAVE_COLAPSADO = "trazo_menu_colapsado";
@@ -78,6 +91,12 @@ function DashboardLayout() {
     const g = grupoDeRuta(location.pathname);
     if (g) setGrupoAbierto(g);
   }
+  // estado de la impresión en red siempre a mano: el botón "Imprimir" decide al instante si va a la impresora o abre el PDF
+  useEffect(() => {
+    estadoImpresion();
+    const reloj = setInterval(() => estadoImpresion({ fresco: true }), 30000);
+    return () => clearInterval(reloj);
+  }, []);
   // el cajón también se cierra con Esc
   useEffect(() => {
     if (!menuAbierto) return undefined;
@@ -124,6 +143,14 @@ function DashboardLayout() {
       <aside className="sidebar" id="menu-lateral" aria-label="Menú principal"
              onMouseOver={mostrarAyuda} onFocus={mostrarAyuda}
              onMouseLeave={() => setAyuda(null)} onBlur={() => setAyuda(null)} onScroll={() => setAyuda(null)}>
+        <div className="cajon-cabeza">
+          <span className="user-avatar" aria-hidden="true">{iniciales(nombreUsuario)}</span>
+          <div><b>{usuario?.nombre || "Administrador"}</b><small>{usuario?.email || "Sesión activa"}</small></div>
+          <ThemeToggle />
+          <button type="button" className="cajon-cerrar" onClick={() => setMenuAbierto(false)} aria-label="Cerrar menú">
+            <Icono nombre="cerrar" />
+          </button>
+        </div>
         <div className="brand">
           <Logo subtitulo="Aglocantos · STR" compacto={colapsado} />
           <button type="button" className="sidebar-collapse" onClick={alternarColapsado}
@@ -222,6 +249,18 @@ function DashboardLayout() {
           </div>
         </section>
       </main>
+
+      <nav className="tabbar" aria-label="Navegación rápida">
+        {PESTANAS.map((p) => (
+          <NavLink key={p.to} to={p.to} className="tabbar-item">
+            <Icono nombre={p.icono} /><span>{p.titulo}</span>
+          </NavLink>
+        ))}
+        <button type="button" className={`tabbar-item${menuAbierto ? " active" : ""}`} aria-controls="menu-lateral"
+                aria-expanded={menuAbierto} onClick={() => setMenuAbierto((v) => !v)}>
+          <span className="tabbar-mas" aria-hidden="true"><i /><i /><i /></span><span>Más</span>
+        </button>
+      </nav>
     </div>
   );
 }

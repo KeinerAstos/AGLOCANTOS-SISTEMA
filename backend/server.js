@@ -102,6 +102,8 @@ app.use('/reportes', authMiddleware, require('./routes/reportes'));
 app.use('/catalogo-admin', authMiddleware, require('./routes/catalogo_admin'));
 app.use('/ventas-operacion', authMiddleware, require('./routes/ventas_operacion'));
 app.use('/produccion/lector', authMiddleware, require('./routes/lector_foto'));
+app.use('/configuracion', authMiddleware, require('./routes/configuracion'));
+app.use('/impresion', authMiddleware, require('./routes/impresion'));
 app.use('/produccion/despieces', authMiddleware, require('./routes/produccion_despieces'));
 app.use('/inventario', authMiddleware, require('./routes/inventario'));
 app.use('/clientes', authMiddleware, require('./routes/clientes'));

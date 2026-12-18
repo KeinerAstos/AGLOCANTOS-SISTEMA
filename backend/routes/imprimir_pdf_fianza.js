@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../config/db');
 
-const PDFDocument = require('pdfkit');
+const { enviarFactura, fechaLarga } = require('../services/pdfFactura');
 
 router.get('/fianza/pdf/:id', (req, res) => {
   const id_factura = req.params.id;
@@ -33,91 +33,28 @@ router.get('/fianza/pdf/:id', (req, res) => {
     db.query(sqlProductos, [id_factura], (err, productos) => {
       if (err) return res.status(500).send(err);
 
-      // 📄 Crear PDF
-      const doc = new PDFDocument({ margin: 40 });
-
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader(
-        'Content-Disposition',
-        `inline; filename=fianza_${id_factura}.pdf`
-      );
-
-      doc.pipe(res);
-
-      // 🧾 ENCABEZADO
-      doc.fontSize(14).text('AGLO CANTOS', { align: 'center' });
-      doc.fontSize(10).text('Dirección: Calle 51 Sur #16A - 37', { align: 'center' });
-      doc.text('Teléfono: 311 492 8797', { align: 'center' });
-
-      doc.moveDown();
-
-      doc.fontSize(12).text(`COMPROBANTE FIANZA`, { align: 'right' });
-      doc.text(`No: ${factura.id_factura}`, { align: 'right' });
-      doc.text(`Fecha: ${factura.fecha_venta}`, { align: 'right' });
-
-      doc.moveDown();
-
-      // 👤 CLIENTE
-      doc.fontSize(11).text('DATOS DEL CLIENTE');
-      doc.fontSize(10);
-      doc.text(`Nombre: ${factura.nombre}`);
-      doc.text(`Dirección: ${factura.direccion}`);
-      doc.text(`Teléfono: ${factura.telefono}`);
-
-      doc.moveDown();
-
-      // 📦 TABLA
-      doc.fontSize(10).text('Descripción', 40, doc.y, { continued: true });
-      doc.text('Cant', 250, doc.y, { continued: true });
-      doc.text('V. Unit', 300, doc.y, { continued: true });
-      doc.text('Total', 380, doc.y);
-
-      doc.moveDown();
-
-      let totalGeneral = 0;
-
-      productos.forEach(p => {
-        const total = p.cantidad * p.precio_venta;
-        totalGeneral += total;
-
-        doc.text(p.nombre, 40, doc.y, { continued: true });
-        doc.text(p.cantidad.toString(), 250, doc.y, { continued: true });
-        doc.text(
-          Number(p.precio_venta).toLocaleString('es-CO'),
-          300,
-          doc.y,
-          { continued: true }
-        );
-        doc.text(
-          total.toLocaleString('es-CO'),
-          380,
-          doc.y
-        );
+      // Mismo formato de factura que la venta facturada (services/pdfFactura.js)
+      enviarFactura(res, {
+        tipo: 'credito',                       // título y nota salen de Configuración → Datos de la empresa
+        titulo: 'VENTA A CRÉDITO',
+        numero: factura.id_factura,
+        archivo: `credito_${id_factura}.pdf`,
+        fechas: [['Fecha de venta', fechaLarga(factura.fecha_venta)]],
+        estado: ['CRÉDITO', 'aviso'],
+        cliente: { nombre: factura.nombre, direccion: factura.direccion, telefono: factura.telefono },
+        condiciones: [
+          ['Forma de pago', 'Crédito'],
+          ['Productos', String(productos.length)],
+          ['Unidades', productos.reduce((s, p) => s + (Number(p.cantidad) || 0), 0).toLocaleString('es-CO')],
+        ],
+        items: productos.map((p) => ({ descripcion: p.nombre, cantidad: p.cantidad, precio: p.precio_venta })),
+        conLote: false,
+        etiquetaTotal: 'TOTAL CRÉDITO',
+        firmas: ['Firma del vendedor', 'Firma y cédula del cliente (deudor)'],
+      }).catch((error) => {
+        console.error('[pdf crédito]', error);
+        if (!res.headersSent) res.status(500).send('No se pudo generar el PDF');
       });
-
-      doc.moveDown();
-
-      // 💰 TOTAL
-      doc.fontSize(12).text(
-        `TOTAL FIANZA: ${totalGeneral.toLocaleString('es-CO')}`,
-        { align: 'right' }
-      );
-
-      doc.moveDown(2);
-
-      // ✍️ FIRMAS
-      doc.fontSize(10);
-      doc.text('Firma Cliente: _________________________');
-      doc.text('Firma Vendedor: _______________________');
-
-      doc.moveDown();
-
-      doc.fontSize(8).text(
-        'Comprobante generado por sistema. No responsable de IVA.',
-        { align: 'center' }
-      );
-
-      doc.end();
     });
   });
 });

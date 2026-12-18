@@ -4,6 +4,9 @@ import "../produccion-despieces.css";
 import "../styles/optimizador.css";
 import ImportarFotoModal from "../components/ImportarFotoModal.jsx";
 import PlanoLamina, { SecuenciaCortes, useControlesPlano } from "../components/PlanoLamina.jsx";
+import TableroSketch from "../components/TableroSketch.jsx";
+import InspectorLamina from "../components/InspectorLamina.jsx";
+import { imprimirDocumento } from "../utils/impresion.js";
 
 const EMPTY_PROJECT = {
   id_despiece: null,
@@ -31,7 +34,7 @@ function emptyPiece(index = 0) {
     largo_mm: "",
     ancho_mm: "",
     cantidad: 1,
-    rotar: true,
+    rotar: false,                         // no todas las piezas se pueden girar: se marca a mano
     veta: "LIBRE",
     canto_largo_1: "NINGUNO",
     canto_largo_2: "NINGUNO",
@@ -111,14 +114,6 @@ function parseCantoSerialized(value) {
     result[match[1].toUpperCase()] = normalizeCanto(match[2]);
   });
   return result;
-}
-
-function placementCantos(piece = {}) {
-  const spec = parseCantoSerialized(piece.canto);
-  if (!piece.rotated) {
-    return { top: spec.L1, bottom: spec.L2, left: spec.A1, right: spec.A2 };
-  }
-  return { top: spec.A1, right: spec.L1, bottom: spec.A2, left: spec.L2 };
 }
 
 function cantoDescription(piece = {}) {
@@ -396,7 +391,7 @@ function parseMaestroCsv(text) {
       ancho_mm: ancho,
       cantidad,
       veta: "LIBRE",
-      rotar: true,
+      rotar: false,                       // no todas las piezas se pueden girar: se marca a mano
       canto_largo_1: normalizeCanto(rawL1),
       canto_largo_2: normalizeCanto(rawL2),
       canto_ancho_1: normalizeCanto(rawA1),
@@ -500,7 +495,8 @@ function parsePaste(text) {
       const vetaRaw = String(cells[indexes.veta] || "").toLowerCase();
       const rotateRaw = String(cells[indexes.rotar] || "").toLowerCase();
       const veta = /fija|si|sí|veta|largo/.test(vetaRaw) ? "FIJA" : "LIBRE";
-      const rotar = veta === "FIJA" ? false : !/no|false|0/.test(rotateRaw);
+      // solo se gira si la columna lo dice expresamente (sí, x, 1, true, girar); vacío = no girar
+      const rotar = veta === "FIJA" ? false : /^\s*(s[ií]|x|1|true|yes|girar|rotar)\b/.test(rotateRaw);
 
       const codigo = cells[indexes.codigo] || String(index + 1);
       const legacy = parseCantoSerialized(indexes.canto >= 0 ? cells[indexes.canto] : "");
@@ -527,63 +523,26 @@ function parsePaste(text) {
     .filter(Boolean);
 }
 
-function colorIndexForCode(value, length) {
-  const text = String(value ?? "");
-  let hash = 0;
-  for (let index = 0; index < text.length; index += 1) {
-    hash = ((hash << 5) - hash + text.charCodeAt(index)) | 0;
-  }
-  return Math.abs(hash) % Math.max(1, length);
-}
-
 function BoardDiagram({ board, project, selectedPiece, onSelectPiece, overlay = null }) {
   const boardWidth = number(project.lamina_largo_mm, 2440);
   const boardHeight = number(project.lamina_ancho_mm, 1830);
-  const palette = ["oak", "ember", "sage", "slate", "sand", "plum", "sky", "olive"];
-
   return (
     <div className="cut-board-shell">
       <div
-        className="cut-board"
+        className="cut-board sketch"
         style={{ aspectRatio: `${boardWidth} / ${boardHeight}` }}
       >
-        {(board.placements || []).map((piece, index) => {
-          const left = (number(piece.x) / boardWidth) * 100;
-          const top = (number(piece.y) / boardHeight) * 100;
-          const width = (number(piece.width) / boardWidth) * 100;
-          const height = (number(piece.height) / boardHeight) * 100;
-          const active = selectedPiece === piece.instanceId;
-          const tag = piece.veta === "FIJA" ? "V" : piece.rotated ? "↻" : "";
-          const cantos = placementCantos(piece);
-
-          return (
-            <button
-              type="button"
-              key={piece.instanceId || `${piece.codigo}-${index}`}
-              className={`cut-piece tone-${palette[colorIndexForCode(piece.codigo, palette.length)]} ${active ? "active" : ""}`}
-              style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` }}
-              onClick={() => onSelectPiece(piece.instanceId)}
-              title={`${piece.descripcion} · ${piece.width} × ${piece.height} mm`}
-            >
-              <strong className="piece-code">#{piece.codigo}</strong>
-              <span className="piece-dim-x">{Math.round(piece.width)}</span>
-              <span className="piece-dim-y">{Math.round(piece.height)}</span>
-              {tag ? <small className="piece-tag">{tag}</small> : null}
-              {Object.entries(cantos).map(([edge, state]) => state !== "NINGUNO" ? (
-                <i key={edge} className={`piece-canto edge-${edge} state-${state.toLowerCase()}`} />
-              ) : null)}
-            </button>
-          );
-        })}
+        <TableroSketch board={board} project={project} seleccionada={selectedPiece} onSeleccionar={onSelectPiece} />
         {overlay}
       </div>
       <div className="cut-board-legend">
-        <span>Haz clic en una pieza para inspeccionarla.</span>
+        <span>Haz clic en una pieza para inspeccionarla. Medidas en mm: <b className="ley-azul">ancho arriba, alto a la izquierda</b>.</span>
         <div className="cut-board-legend-items">
           <span><b>V</b> Veta fija</span>
           <span><b>↻</b> Pieza rotada</span>
           <span className="legend-canto rigid"><i /> Rígido</span>
           <span className="legend-canto flexible"><i /> Flexible</span>
+          <span className="legend-sobrante"><i /> Sobrante</span>
         </div>
       </div>
     </div>
@@ -1404,9 +1363,9 @@ function ProduccionDespieces() {
                           <input value={piece.descripcion || ""} onChange={(e) => setPieceField(index, "descripcion", e.target.value)} placeholder="Nombre de la pieza" />
                           {problemas[index] ? <small className={`opt-aviso is-${problemas[index].tipo}`}>{problemas[index].tipo === "grande" ? "⚠ " : ""}{problemas[index].texto}</small> : null}
                         </td>
-                        <td><input type="number" step="0.1" value={piece.largo_mm} onChange={(e) => setPieceField(index, "largo_mm", e.target.value)} /></td>
-                        <td><input type="number" step="0.1" value={piece.ancho_mm} onChange={(e) => setPieceField(index, "ancho_mm", e.target.value)} /></td>
-                        <td><input type="number" min="1" value={piece.cantidad} onChange={(e) => setPieceField(index, "cantidad", e.target.value)} /></td>
+                        <td><input type="number" step="0.1" className={`opt-medida ${number(piece.largo_mm) > 0 ? "" : "falta"}`} aria-invalid={!(number(piece.largo_mm) > 0)} placeholder="Falta" value={piece.largo_mm} onChange={(e) => setPieceField(index, "largo_mm", e.target.value)} /></td>
+                        <td><input type="number" step="0.1" className={`opt-medida ${number(piece.ancho_mm) > 0 ? "" : "falta"}`} aria-invalid={!(number(piece.ancho_mm) > 0)} placeholder="Falta" value={piece.ancho_mm} onChange={(e) => setPieceField(index, "ancho_mm", e.target.value)} /></td>
+                        <td><input type="number" min="1" className={`opt-medida ${Math.floor(number(piece.cantidad)) >= 1 ? "" : "falta"}`} aria-invalid={!(Math.floor(number(piece.cantidad)) >= 1)} placeholder="Falta" value={piece.cantidad} onChange={(e) => setPieceField(index, "cantidad", e.target.value)} /></td>
                         <td><select value={piece.veta || "LIBRE"} onChange={(e) => setPieceField(index, "veta", e.target.value)}><option value="LIBRE">Libre</option><option value="FIJA">Fija</option></select></td>
                         <td className="center"><input type="checkbox" checked={Boolean(piece.rotar)} disabled={piece.veta === "FIJA"} onChange={(e) => setPieceField(index, "rotar", e.target.checked)} /></td>
                         <td className="canto-cell"><CantoSelector piece={piece} onChange={(field, value) => setPieceField(index, field, value)} /></td>
@@ -1456,7 +1415,12 @@ function ProduccionDespieces() {
                     <button type="button" className="opt-btn-aprobar" onClick={approve} disabled={Boolean(busy) || project.estado === "APROBADO"}>{busy === "approve" ? "Aprobando..." : project.estado === "APROBADO" ? "✓ Aprobado para producción" : "Aprobar para producción"}</button>
                     <button type="button" className="opt-btn" onClick={() => downloadPdf("color")} disabled={Boolean(busy)}>{busy === "pdf-color" ? "Generando…" : "PDF a color"}</button>
                     <button type="button" className="opt-btn" onClick={() => downloadPdf("bn")} disabled={Boolean(busy)}>{busy === "pdf-bn" ? "Generando…" : "PDF B/N"}</button>
-                    <button type="button" className="opt-btn" onClick={() => window.print()}>Imprimir</button>
+                    <button type="button" className="opt-btn opt-btn-imprimir" disabled={!project.id_despiece}
+                            title={project.id_despiece ? `Imprime las láminas (${pdfMode === "bn" ? "B/N" : "color"}) en la impresora configurada` : "Guarda el despiece primero"}
+                            onClick={() => imprimirDocumento({ ruta: `/produccion/despieces/${project.id_despiece}/pdf?modo=${pdfMode}`, titulo: `Despiece ${project.codigo || project.nombre || project.id_despiece}`, tipo: "despiece" }).catch((e) => notify(e.message, "err"))}>
+                      Imprimir láminas
+                    </button>
+                    <button type="button" className="opt-btn" onClick={() => window.print()}>Imprimir resumen</button>
                   </div>
                 </div>
 
@@ -1482,13 +1446,7 @@ function ProduccionDespieces() {
                         const usada = (board.placements || []).reduce((t, pz) => t + number(pz.width) * number(pz.height), 0);
                         return (
                           <button type="button" key={board.index || i} className="opt-mini" onClick={() => { setBoardIndex(i); setSelectedPiece(null); setStep(3); }}>
-                            <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-                              <rect x="0" y="0" width={W} height={H} className="opt-mini-lamina" />
-                              {(board.placements || []).map((pz, k) => (
-                                <rect key={pz.instanceId || k} x={pz.x} y={pz.y} width={pz.width} height={pz.height}
-                                      className={`opt-mini-pieza tono-${colorIndexForCode(pz.codigo, 8)}`} />
-                              ))}
-                            </svg>
+                            <TableroSketch board={board} project={project} mini />
                             <span><strong>Lámina {i + 1}</strong><small>{board.placements?.length || 0} piezas · {board.cutPlan?.steps?.length || 0} cortes · {fmt((usada / (W * H)) * 100, 0)} %</small></span>
                           </button>
                         );
@@ -1555,10 +1513,7 @@ function ProduccionDespieces() {
               </div>
 
               <aside className="production-result-side">
-                <div className="production-card piece-inspector">
-                  <span>INSPECTOR</span>
-                  {currentSelectedPiece ? <><h3>{currentSelectedPiece.codigo}</h3><p>{currentSelectedPiece.descripcion}</p><dl><div><dt>Medida</dt><dd>{fmt(currentSelectedPiece.width, 0)} × {fmt(currentSelectedPiece.height, 0)} mm</dd></div><div><dt>Rotada</dt><dd>{currentSelectedPiece.rotated ? "Sí" : "No"}</dd></div><div><dt>Veta</dt><dd>{currentSelectedPiece.veta === "FIJA" ? "Fija" : "Libre"}</dd></div><div className="inspector-canto"><dt>Canto</dt><dd>{cantoDescription(currentSelectedPiece)}</dd></div></dl></> : <p>Haz clic en una pieza del plano para inspeccionarla.</p>}
-                </div>
+                {currentBoard ? <InspectorLamina board={currentBoard} boardIndex={boardIndex} result={result} pieces={pieces} seleccionada={currentSelectedPiece} onSeleccionar={setSelectedPiece} /> : null}
 
                 {currentBoard?.cutPlan ? <SecuenciaCortes board={currentBoard} index={boardIndex} /> : <div className="production-card cut-sequence"><span>CORTES SUGERIDOS</span><h3>Lámina {boardIndex + 1}</h3><div><strong>Verticales</strong><p>{currentBoard?.cuts?.verticalCuts?.length ? currentBoard.cuts.verticalCuts.map((value) => `${Math.round(value)} mm`).join(" · ") : "Sin líneas internas"}</p></div><div><strong>Horizontales</strong><p>{currentBoard?.cuts?.horizontalCuts?.length ? currentBoard.cuts.horizontalCuts.map((value) => `${Math.round(value)} mm`).join(" · ") : "Sin líneas internas"}</p></div><small>Secuencia orientativa. Debe validarse con la máquina, estabilidad y veta antes de ejecutar.</small></div>}
 

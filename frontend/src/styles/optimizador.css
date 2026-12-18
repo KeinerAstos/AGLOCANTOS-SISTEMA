@@ -139,12 +139,17 @@
 .opt-mini span { display: grid; gap: 1px; }
 .opt-mini strong { font-size: 13px; }
 .opt-mini small { color: var(--text-muted); font-size: 11.5px; }
-.opt-mini-lamina { fill: #f6efe3; stroke: #c9b79c; stroke-width: 12; }
-[data-theme="dark"] .opt-mini-lamina { fill: #2a3340; stroke: #44526a; }
-.opt-mini-pieza { stroke: #fff; stroke-width: 8; }
-[data-theme="dark"] .opt-mini-pieza { stroke: #19212c; }
-.opt-mini-pieza.tono-0 { fill: #d9976f; } .opt-mini-pieza.tono-1 { fill: #9fbfcf; } .opt-mini-pieza.tono-2 { fill: #a9c29a; } .opt-mini-pieza.tono-3 { fill: #c3a9d6; }
-.opt-mini-pieza.tono-4 { fill: #e5c77f; } .opt-mini-pieza.tono-5 { fill: #8fb3a8; } .opt-mini-pieza.tono-6 { fill: #d6a3a3; } .opt-mini-pieza.tono-7 { fill: #a7b0c7; }
+/* Tablero estilo SketchCut (components/TableroSketch.jsx): igual en claro y oscuro, como el papel impreso */
+.cut-board.sketch { border: 0; border-radius: 2px; background: #8d8d8d; box-shadow: 0 10px 28px rgba(0, 0, 0, .22); }
+.cut-board.sketch > .tablero-sketch { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tablero-sketch .tablero-pieza[role="button"] { cursor: pointer; outline: none; }
+.tablero-sketch .tablero-pieza[role="button"]:hover > rect { filter: brightness(.94); }
+.tablero-sketch .tablero-pieza[role="button"]:focus-visible > rect { stroke: #d4380d; stroke-width: 9; }
+.cut-board-legend .ley-azul { color: #1f3fd8; }
+[data-theme="dark"] .cut-board-legend .ley-azul { color: #8fa6ff; }
+.legend-sobrante i { display: inline-block; width: 14px; height: 10px; vertical-align: -1px; border: 1px solid #888;
+  background: repeating-linear-gradient(135deg, #fff 0 3px, #e0413a 3px 4px); }
+.opt-mini svg.tablero-sketch { aspect-ratio: auto; }
 
 .opt-tabla-orden { width: 100%; border-collapse: collapse; font-size: 13px; }
 .opt-tabla-orden th { padding: 8px 10px; background: var(--surface2); color: var(--text-muted); font: 600 10.5px 'DM Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; }
@@ -261,3 +266,67 @@
 }
 .app-layout .production-cut-page .opt-barra-fija .optimize:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }
 .app-layout .production-cut-page .opt-barra-fija .secondary { min-height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 13px; }
+
+/* ---------- paso 3: inspector grande y secuencia plegada ---------- */
+.app-layout .production-cut-page .production-result-side { top: 66px; max-height: calc(100vh - 76px); overflow: auto; align-self: start; scrollbar-width: thin; }
+.app-layout .production-cut-page .piece-inspector.insp { display: grid; gap: 10px; padding: 14px 16px; border-color: var(--accent); }
+.insp-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.insp-cabeza > span { font: 700 11px 'DM Mono', monospace; letter-spacing: .1em; color: var(--accent); }
+.insp-cerrar { border: 1px solid var(--border); background: var(--surface2); color: var(--text); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.app-layout .production-cut-page .piece-inspector.insp h3 { margin: 0; font-size: 18px; color: var(--text); line-height: 1.25; }
+.insp h3 b { font-size: 22px; margin-right: 4px; }
+.insp-dibujo { width: 100%; max-height: 170px; display: block; }
+.insp-pieza { fill: color-mix(in srgb, var(--accent) 14%, var(--surface)); stroke: var(--text); stroke-width: 1.2; }
+.insp-canto { stroke: var(--text); stroke-width: 5; stroke-linecap: square; }
+.insp-canto.flexible { stroke-dasharray: 9 6; stroke-width: 4; }
+.insp-cota { font-size: 14px; font-weight: 700; fill: #1f3fd8; }
+[data-theme="dark"] .insp-cota { fill: #8fa6ff; }
+.insp-lado { font-size: 10px; fill: var(--text-muted); font-family: 'DM Mono', monospace; }
+.app-layout .production-cut-page .insp-datos { margin: 0; display: grid; gap: 0; }
+.app-layout .production-cut-page .insp-datos > div { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.app-layout .production-cut-page .insp-datos dt { color: var(--text-muted); font-size: 12.5px; }
+.app-layout .production-cut-page .insp-datos dd { margin: 0; color: var(--text); font-size: 14px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.insp-datos dd.grande { font-size: 20px; font-weight: 800; }
+.insp-datos dd small { color: var(--text-muted); font-size: 11.5px; font-weight: 500; }
+.insp-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-size: 12px; font-style: normal; font-weight: 600; }
+.insp-chip.aviso { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border-color: var(--accent); }
+.insp-chip.canto-rigido { background: var(--text); color: var(--surface); border-color: var(--text); }
+.insp-chip.canto-flexible { border: 1.5px dashed var(--text); }
+.insp-chip.canto-ninguno { color: var(--text-muted); }
+.insp-verifica { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; border: 1px solid; }
+.insp-verifica.ok { background: var(--green-bg); border-color: var(--green); }
+.insp-verifica.mal { background: var(--red-bg); border-color: var(--red); }
+.insp-verifica strong { font-size: 14px; color: var(--text); }
+.insp-verifica span { font-size: 12.5px; color: var(--text-muted); }
+.insp-iguales { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.insp-iguales button { min-width: 30px; height: 28px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.insp-iguales button.on { background: var(--accent); border-color: var(--accent); color: #1c1406; font-weight: 700; }
+.insp-iguales small { color: var(--text-muted); font-size: 11.5px; margin-left: 4px; }
+.insp-tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.insp-tabla th { text-align: left; padding: 6px 6px; color: var(--text-muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--border); }
+.insp-tabla td { padding: 7px 6px; border-bottom: 1px solid var(--border); color: var(--text); }
+.insp-tabla tbody tr { cursor: pointer; }
+.insp-tabla tbody tr:hover td { background: var(--surface2); }
+.insp-estado { font-weight: 700; white-space: nowrap; }
+.insp-estado.ok { color: var(--green); }
+.insp-estado.mal { color: var(--red); }
+.app-layout .production-cut-page .insp-nota { margin: 0; font-size: 12px; color: var(--text-muted); }
+.app-layout .production-cut-page .insp-nota.mal { color: var(--red); font-weight: 600; }
+.secuencia-plegable { padding: 0 !important; }
+.secuencia-plegable > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.secuencia-plegable > summary::-webkit-details-marker { display: none; }
+.secuencia-plegable > summary::after { content: "▸"; color: var(--text-muted); transition: transform .2s; }
+.secuencia-plegable[open] > summary::after { transform: rotate(90deg); }
+.secuencia-plegable > summary span { font: 700 10.5px 'DM Mono', monospace; letter-spacing: .1em; color: var(--text-muted); }
+.secuencia-plegable > summary b { margin-left: auto; font-size: 12.5px; color: var(--text); }
+.secuencia-plegable[open] { padding-bottom: 10px !important; }
+.secuencia-plegable > :not(summary) { margin-left: 14px; margin-right: 14px; }
+.secuencia-plegable .pasos-corte { max-height: 200px; }
+.secuencia-plegable > summary span { white-space: nowrap; }
+.secuencia-plegable > summary b { white-space: nowrap; font-size: 12px; }
+.app-layout .production-cut-page .insp-cantos dd { gap: 4px; }
+
+/* ---------- tabla de piezas: medidas grandes y datos faltantes en rojo ---------- */
+.app-layout .production-cut-page .production-piece-table input.opt-medida { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; min-height: 40px; }
+.app-layout .production-cut-page .production-piece-table input.opt-medida.falta { border: 2px solid var(--red) !important; background: var(--red-bg) !important; }
+.app-layout .production-cut-page .production-piece-table input.opt-medida.falta::placeholder { color: var(--red); font-size: 13px; font-weight: 700; opacity: 1; }

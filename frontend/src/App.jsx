@@ -6,6 +6,8 @@ import CatalogoInicio from "./pages/CatalogoInicio";
 import CatalogoPublico from "./pages/CatalogoPublico";
 import ProductoPublico from "./pages/ProductoPublico";
 import CatalogoAdmin from "./pages/CatalogoAdmin";
+import ConfiguracionEmpresa from "./pages/ConfiguracionEmpresa";
+import EstacionImpresion from "./pages/EstacionImpresion";
 import VentasDiarias from "./pages/VentasDiarias";
 import Inventario from "./pages/Inventario";
 import Lotes from "./pages/Lotes";
@@ -90,6 +92,14 @@ const router = createBrowserRouter([
           {
             path: "catalogo-admin",
             element: <CatalogoAdmin />,
+          },
+          {
+            path: "configuracion",
+            element: <ConfiguracionEmpresa />,
+          },
+          {
+            path: "estacion-impresion",
+            element: <EstacionImpresion />,
           },
           {
             path: "historial-ventas",

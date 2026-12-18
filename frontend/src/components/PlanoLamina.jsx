@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 // Plano de una lámina: piezas (las pinta BoardDiagram), cortes numerados, retales, reglas de medida y zoom.
 // Atajos (cuando no se escribe en un campo): C cortes · R retales · + / - / 0 zoom · [ ] cambiar de lámina (lo maneja la pantalla).
 export function useControlesPlano() {
-  const [verCortes, setVerCortes] = useState(true);
+  const [verCortes, setVerCortes] = useState(false);   // de entrada el plano se ve como SketchCut; C muestra la secuencia
   const [verRetales, setVerRetales] = useState(true);
   const [zoom, setZoom] = useState(1);
   useEffect(() => {
@@ -35,10 +35,10 @@ export function CapaCortes({ plan, ancho, alto, verCortes, verRetales }) {
           <line x1="0" y1="0" x2="0" y2="40" stroke="rgba(239,106,106,.35)" strokeWidth="4" />
         </pattern>
       </defs>
-      {verRetales && (plan.offcuts || []).map((r, i) => {
-        const util = (plan.reusable || []).some((u) => Math.abs(u.x - r.x) < 1 && Math.abs(u.y - r.y) < 1);
-        return <rect key={`o${i}`} x={r.x} y={r.y} width={r.w} height={r.h} fill={util ? "url(#trama-retal)" : "url(#trama-merma)"} />;
-      })}
+      {/* los sobrantes ya salen rayados en rojo en el tablero (estilo SketchCut); aquí solo se resaltan los aprovechables */}
+      {verRetales && (plan.reusable || []).map((r, i) => (
+        <rect key={`o${i}`} x={r.x} y={r.y} width={r.w} height={r.h} fill="rgba(20,150,106,.08)" stroke="rgba(20,150,106,.9)" strokeWidth="7" strokeDasharray="30 16" />
+      ))}
       {verCortes && (plan.steps || []).map((s) => {
         const r = s.region;
         const [x1, y1, x2, y2] = s.axis === "V" ? [s.position, r.y, s.position, r.y + r.h] : [r.x, s.position, r.x + r.w, s.position];
@@ -96,9 +96,9 @@ export function SecuenciaCortes({ board, index }) {
   const plan = board?.cutPlan;
   if (!plan) return null;
   return (
-    <div className="production-card cut-sequence">
-      <span>SECUENCIA DE CORTES</span>
-      <h3>Lámina {index + 1} · {plan.steps.length} cortes · {(plan.totalCutLengthMm / 1000).toFixed(1)} m</h3>
+    // Plegada: se usa poco. Una línea con el resumen; al abrirla, la lista con altura limitada.
+    <details className="production-card cut-sequence secuencia-plegable">
+      <summary><span>SECUENCIA DE CORTES</span><b>{plan.steps.length} cortes · {(plan.totalCutLengthMm / 1000).toFixed(1)} m{plan.reusable?.length ? ` · ${plan.reusable.length} retal${plan.reusable.length > 1 ? "es" : ""}` : ""}</b></summary>
       <ol className="pasos-corte">
         {plan.steps.map((s) => (
           <li key={s.n}><b>{s.n}</b><span>{s.axis === "V" ? "Corte vertical" : "Corte horizontal"} a <strong>{Math.round(s.position)} mm</strong></span><small>{Math.round(s.length)} mm de largo</small></li>
@@ -109,7 +109,7 @@ export function SecuenciaCortes({ board, index }) {
           <ul>{plan.reusable.map((r, i) => <li key={i}>{r.w} × {r.h} mm <small>({r.areaM2} m²)</small></li>)}</ul>
         </div>
       ) : <small>No quedan retales aprovechables en esta lámina.</small>}
-      <small>Kerf de {plan.kerf} mm ya incluido en la distribución. Los cortes se numeran del más general al más fino.</small>
-    </div>
+      <small>Lámina {index + 1}. Kerf de {plan.kerf} mm ya incluido. Los cortes se numeran del más general al más fino (en el plano: tecla C).</small>
+    </details>
   );
 }

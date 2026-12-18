@@ -1,0 +1,17 @@
+{
+  "name": "Trazo · Aglocantos",
+  "short_name": "Trazo",
+  "description": "Punto de venta y optimizador de corte de Aglocantos.",
+  "lang": "es",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1c160e",
+  "theme_color": "#1c160e",
+  "icons": [
+    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
