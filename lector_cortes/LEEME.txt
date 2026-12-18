@@ -1,0 +1,112 @@
+LECTOR DE LISTAS DE CORTES (funciona sin internet y sin tarjeta gráfica)
+
+Lee hojas de cuaderno escritas a mano con renglones tipo
+     2=201.5x14   2)201.5x14   (cantidad, largo x ancho)
+     130x57=1     130x57->1    (largo x ancho, cantidad; la flecha se anota '>' al corregir)
+y los entrega siempre como cantidad / largo / ancho, más:
+  - los cantos: largo1, largo2, ancho1, ancho2 (0/1), a partir de las rayas dibujadas a la derecha
+    (raya horizontal = canto por el largo, vertical = por el ancho; un rectángulo a medias marca solo sus lados)
+  - la nota: texto escrito después de la medida o en un renglón aparte (ver "Notas como texto").
+
+Instalar (una sola vez, con Python 3):
+     pip install -r requirements.txt
+
+=== ESTRUCTURA DEL PROYECTO ===
+  Comandos (los que usas):  lote.py  revisar.py  mejorar.py  entrenar.py  leer.py  medir_prueba.py
+                            importar_txt.py  ingresar_fotos.py  orientacion.py
+  lector/        código interno (modelo, cuaderno, formato, decodificar, notas, sintetico, listado, leer, orientacion...)
+  herramientas/  apoyo para preparar tandas y transcribir (python herramientas/preparar_tanda.py, lote_claude.py, aplicar_claude.py, analizar_errores.py ...)
+  datos/ prueba/ fotos/ fotos_prueba/ salida/ versiones/   datos, fotos, resultados y modelos aceptados
+  lector.pt, parametros.json, rotaciones.csv, hojas_excluidas.txt   modelo y configuración
+  archivo/       logs, imágenes temporales, modelos y código viejos (se puede borrar)
+
+=== MICROSERVICIO (para la página web) ===
+  Iniciar:  iniciar_servicio.bat   (o: python -m uvicorn servicio.app:app --port 8000)   Documentación: http://localhost:8000/docs
+  POST /leer (foto, rotacion)       -> id + renglones (tipo corte/nota/fondos, cantidad, largo, ancho, cantos, nota, confianza, recorte)
+  GET  /recorte/{id}/{archivo}      -> imagen del renglón para mostrarla junto al texto
+  POST /correcciones/{id}           -> la lista corregida por la persona; se guarda en cola_produccion/
+  POST /recargar                    -> recarga lector.pt tras aceptar un modelo nuevo;  GET /salud
+  Seguridad: variable LECTOR_CLAVE (cabecera X-API-Key) y LECTOR_ORIGENES (dominios de la web).
+  Aprender de lo corregido:  python herramientas/importar_produccion.py  ->  python mejorar.py  ->  python herramientas/entrenar_filtro.py
+
+=== FLUJO PARA UN DATASET COMPLETO ===
+
+1. Pon todas las fotos en una carpeta (nombres distintos: hoja001.jpg...).
+
+2. Leerlas todas:
+     python lote.py fotos
+   - Encuentra solo columnas y renglones (papel cuadriculado, sin marcar nada).
+   - Resultado: resultado.csv (todo junto), salida/<foto>.csv (por foto),
+     salida/<foto>_lineas.jpg (la foto con los renglones numerados: ÚSALA para ver qué
+     detectó) y datos/ (recortes + etiquetas).
+   - Se puede interrumpir y seguir: salta las fotos ya hechas (--rehacer las repite).
+   - Otras opciones: --subrayados (hojas con subrayados), --manual (marcar esquinas a mano).
+
+3. Corregir lo que leyó mal:
+     python revisar.py
+   Muestra cada recorte, empezando por los más dudosos. Las letras que el modelo duda salen
+   en color y el cursor empieza en la más dudosa: solo escribes cuál es.
+   Flechas = elegir letra, escribir = reemplazar, + = insertar, Retroceso = borrar,
+   Tab = "fondos", Enter = está bien, \ = descartar recorte malo (título, nota, cortado),
+   Esc = guardar y salir. El avance se guarda; puedes seguir otro día.
+
+4. Entrenar con lo corregido y medir la mejora real:
+     python entrenar.py --reales datos --validar
+   Aparta ~15% de las HOJAS (nunca las usa para aprender), muestra la precisión
+   antes y después y guarda lector_respaldo.pt. Si baja, copia el respaldo sobre lector.pt.
+   Solo entrena con los renglones revisados. Con muchos datos: --pasos 3000
+
+5. Repite 2-4 con más fotos: cada vuelta el modelo lee mejor y hay menos que corregir.
+
+=== NOTAS COMO TEXTO ===
+Los renglones que no son medidas (títulos, "Piso", "entregue"...) salen en resultado.csv con seccion=nota,
+y la parte escrita después de una medida va en la columna "nota". Para que se lean solos hace falta el modelo
+de texto manuscrito TrOCR (una sola descarga, ~250 MB, luego funciona sin internet):
+     pip install transformers sentencepiece
+     pip install -U protobuf
+     python -c "from huggingface_hub import snapshot_download as d; d('microsoft/trocr-small-handwritten', local_dir='recursos/trocr_small')"
+Sin eso, las notas quedan como imagen (datos/<renglón>_nota.png) y las escribes tú en revisar.py con la tecla n.
+OJO: TrOCR se entrenó con inglés y se equivoca bastante con palabras en español. Cada palabra se corrige con un
+vocabulario de carpintería más las palabras que tú ya hayas corregido en revisar.py (tecla n): mientras más corriges, mejor.
+
+=== CÓMO LEE (mejoras) ===
+- Entrada de 64x512 (antes 40x384): más detalle en trazos finos (1 con 7, 5 con S).
+- Se entrena con dígitos manuscritos reales (MNIST, recursos/mnist/) mezclados con trazos dibujados.
+- La lectura se obliga a ser un renglón válido (formato.py: medidas de 1 a 250, cantidad 1-99, 4 estilos).
+  Si ninguna lectura válida es creíble, el renglón se trata como nota.
+- La detección de tinta compensa sombras y lápiz tenue (cuaderno.py).
+
+=== OTROS ARCHIVOS ===
+ingresar_fotos.py  python ingresar_fotos.py "ruta.zip"  -> descomprime, quita duplicados y renombra a hojaNN.jpg
+montaje.py   python montaje.py fotos  -> montajes/*.jpg, hojas de contacto con todos los recortes
+             numerados (útil para transcribir o revisar de un vistazo).
+sembrar_transcripcion.py  carga las transcripciones iniciales hechas por Claude de las 5 fotos de ejemplo
+             (carpeta fotos/). Son 123 renglones; revísalos con: python revisar.py --repasar
+leer.py      una sola foto:  python leer.py hoja.jpg
+
+Escritura de etiquetas: punto para decimales (aunque en el papel el .5 esté arriba como
+superíndice), sin espacios. El título se escribe: fondos
+
+=== LISTA EDITABLE POR FOTO (.txt) ===
+Cada foto leída deja salida/<foto>.txt con una línea por renglón (seccion | cantidad | largo | ancho | cantos | nota | revisar).
+Ábrelo con el Bloc de notas, corrige lo que esté mal, borra lo que sobre o agrega líneas, guarda y ejecuta:
+     python importar_txt.py            (aplica todas las listas editadas)     python importar_txt.py hoja12   (solo una)
+Eso actualiza salida/<foto>.csv y resultado.csv. Para hojas leídas antes: python importar_txt.py --crear
+(Corregir en el .txt arregla el resultado; para que además el modelo APRENDA de la corrección, usa revisar.py.)
+
+=== MEJORAR EL MODELO CON LO QUE CORRIGE LA GENTE ===
+Cada corrección (en revisar.py o en las listas .txt con python importar_txt.py) queda como etiqueta revisada.
+     python mejorar.py
+reentrena con las correcciones nuevas (si hay al menos 20; --minimo N / --forzar), mide el modelo nuevo con las hojas de
+prueba (prueba/, que nunca se usan para entrenar) y SOLO lo deja si acierta igual o más. Si no, conserva el anterior.
+Todo queda en versiones/ (un modelo por fecha) con el historial en versiones/historial.csv.
+Del .txt solo cuentan para entrenar las líneas que la persona CAMBIÓ (cantidad, largo o ancho) o marcó como fondos.
+
+=== REGLAS Y PARÁMETROS (parametros.json) ===
+Se editan con el Bloc de notas: rango de medidas (1-250), cantidad máxima, separadores aceptados (= ) - espacio, y flecha > al final)
+y si se aceptan renglones con UNA sola medida.
+- Renglón con una sola medida ("x 37", "37 x"): se etiqueta x37 / 37x. Sale en el resultado con la medida que sí tiene y la otra
+  vacía, marcado "medida incompleta" (no se inventa la que falta).
+- Frases escritas: "7 piezas de 37 por 34" se etiqueta 7de37x34: la palabra "por" va como x y las palabras "piezas/tablas" no se escriben.
+  Lo escrito después de la medida (ej. "no importa veto") va como nota.
+Para que el modelo aprenda estos casos hay que corregirlos así en revisar.py y reentrenar (python mejorar.py).

@@ -69,7 +69,7 @@ Trazo es el nombre del desarrollo que une dos cosas dentro de STR / Aglocantos:
 ## Puesta en marcha local
 
 ```
-# 1) Lector (proyecto lector_cortes):   iniciar_servicio.bat        -> http://localhost:8000
+# 1) Lector:     cd lector_cortes && pip install -r requirements.txt && iniciar_servicio.bat   -> http://localhost:8000
 # 2) Backend:    cd backend  && npm install && npm start             -> http://localhost:3000
 # 3) Frontend:   cd frontend && npm install && npm run dev           -> http://localhost:5173
 ```
@@ -100,13 +100,15 @@ Los cambios de esta rama tocan la base de datos. En el servidor de producción, 
 6. **Reiniciar el backend** (hay rutas nuevas o cambiadas: `/facturas_historial/mensual`, `catalogo_publico.js`).
 7. **Configurar el WhatsApp de la tienda** en *Catálogo de muebles → configuración* (clave `whatsapp`); sin él no aparecen los botones de cotizar.
 8. **No usar** en producción `backend/migrations/20261217_produccion_despieces_local.sql` si las tablas `produccion_despiece*` ya existen: es solo para montar una base local (estructura deducida del código).
+9. **Datos de la empresa e impresión en red** (18-dic): las tablas `empresa_configuracion`, `impresion_estaciones` e `impresion_trabajos` se crean solas al usarse (también están en `backend/migrations/20261218_*.sql`). Llenar NIT y contacto en *Configuración → Datos de la empresa*, activar la impresión en red y encender la estación en el equipo con impresora.
+10. **Lector**: en el servidor del lector, `cd lector_cortes && pip install -r requirements.txt && iniciar_servicio.bat` (o el servicio que corresponda); en el `.env` del backend, `LECTOR_URL` apuntando a él.
 
 ## Estado del repositorio
 
-- Rama `trazo` subida a GitHub (`origin/trazo`) el 17-dic-2026; `main` sin cambios. Para integrarla: pull request de `trazo` a `main`.
-- No se suben (están en `.gitignore`): `.env`, `backups/`, `backend/storage/` (copia de trabajo de las imágenes; las originales están en `backend/scripts/datos/catalogo_canva_2027/`), `node_modules`, `frontend/dist`.
+- Rama `trazo` subida a GitHub (`origin/trazo`) el 17-dic-2026 y actualizada el 18-dic; `main` sin cambios. Para integrarla: pull request de `trazo` a `main`.- No se suben (están en `.gitignore`): `.env`, `backups/`, `backend/storage/` (copia de trabajo de las imágenes; las originales están en `backend/scripts/datos/catalogo_canva_2027/`), `node_modules`, `frontend/dist`.
 - La clave del usuario de prueba no está en el repo: se crea con `crear_usuario.js` y una clave propia.
-- El proyecto del lector (`lector_cortes`) vive aparte y no es un repositorio git.
+- **El lector está en `lector_cortes/`** (desde el 18-dic): código, modelo `lector.pt` (165/208 = 79,3 % en la prueba), `filtro_texto.joblib` y su documentación (`lector_cortes/DOCUMENTACION.md`). Basta para correr el servicio y usar "Importar desde foto".
+- **No van al repositorio** (las ignora `lector_cortes/.gitignore`): las fotos y datos de clientes (`datos/`, `fotos/`, `prueba/`, `fotos_prueba/`, `cola_produccion/`, CSV de lecturas), modelos viejos y descargas (`versiones/`, `recursos/`). Se guardan aparte (respaldo en USB, con `LEEME_USB.txt`); para **reentrenar** hay que copiarlos dentro de `lector_cortes/`. Las hojas de `prueba/` nunca se entrenan: `mejorar.py` mide contra ellas.
 
 ## Notas de la base local de pruebas
 

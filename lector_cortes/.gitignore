@@ -1,0 +1,28 @@
+# Lector de cortes: solo se versionan el código, el modelo (lector.pt), el filtro y la documentación.
+# Fotos y datos de clientes, modelos viejos y descargas van aparte (carpeta de respaldo / USB). NUNCA subirlos.
+datos/
+fotos/
+fotos_*/
+prueba/
+cola_produccion/
+versiones/
+respaldo_datos/
+recursos/
+salida/
+archivo/
+scratch*/
+servicio/trabajos/
+.venv/
+__pycache__/
+*.pyc
+*.jpg
+*.jpeg
+*.png
+*.heic
+resultado.csv
+claude_transcripcion.csv
+fotos_nombres_originales.csv
+fallidas.txt
+lector_respaldo.pt
+lector_*.pt
+*.log

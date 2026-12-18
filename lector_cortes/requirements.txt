@@ -1,0 +1,13 @@
+torch
+numpy
+opencv-python
+pillow
+transformers      # solo para leer notas como texto (opcional)
+sentencepiece     # idem
+protobuf>=7       # idem: con versiones menores TrOCR no carga
+fastapi
+uvicorn
+python-multipart
+httpx
+joblib
+scikit-learn

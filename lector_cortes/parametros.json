@@ -1,0 +1,10 @@
+{
+  "_ayuda": "Reglas del lector. Editalas con el Bloc de notas y guarda; valen la proxima vez que corras lote.py, revisar.py o mejorar.py. Cambiar los separadores solo cambia lo que se acepta como renglon valido; para que el modelo LEA un simbolo nuevo hay que ensenarselo (revisar.py + mejorar.py).",
+  "medida_min": 1,
+  "medida_max": 250,
+  "cantidad_max": 99,
+  "separadores_cantidad_primero": "=)- ",
+  "separadores_cantidad_final": "=>- ",
+  "aceptar_medidas_incompletas": true,
+  "_incompletas": "true: un renglon que solo trae 'x37' o '37x' se acepta, se guarda con la medida que tiene y queda marcado 'medida incompleta' (en vez de inventar la que falta)."
+}
