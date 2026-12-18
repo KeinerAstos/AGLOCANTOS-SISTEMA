@@ -3,7 +3,8 @@ import { apiFetch } from "../api/client.js";
 import "../produccion-despieces.css";
 import "../styles/optimizador.css";
 import ImportarFotoModal from "../components/ImportarFotoModal.jsx";
-import PlanoLamina, { SecuenciaCortes, useControlesPlano } from "../components/PlanoLamina.jsx";
+import PlanoLamina, { SecuenciaCortes } from "../components/PlanoLamina.jsx";
+import { useControlesPlano } from "../components/usarControlesPlano.js";
 import TableroSketch from "../components/TableroSketch.jsx";
 import InspectorLamina from "../components/InspectorLamina.jsx";
 import { imprimirDocumento } from "../utils/impresion.js";
@@ -730,8 +731,9 @@ function ProduccionDespieces() {
     }
   }, []);
 
+  // carga inicial de los despieces guardados
   useEffect(() => {
-    loadProjects();
+    loadProjects(); // eslint-disable-line react-hooks/set-state-in-effect
   }, [loadProjects]);
 
   const totalUnits = useMemo(

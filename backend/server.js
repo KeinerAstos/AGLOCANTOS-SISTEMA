@@ -74,12 +74,15 @@ app.use(
   })
 );
 
-// PDFs públicos temporalmente porque window.open() no envía Authorization Bearer
-app.use('/imprimir_pdf_fianza', require('./routes/imprimir_pdf_fianza'));
+// El comprobante de crédito era público ("window.open() no envía Bearer") y cualquiera podía ver los datos de un
+// cliente cambiando el número en la dirección. Ahora la página lo pide con la sesión (descargarPdfAutenticado /
+// abrirPdfAutenticado / impresión en red), así que va protegido como las demás rutas (más abajo, en RUTAS PRIVADAS).
 
 // ===============================
 // RUTAS PRIVADAS
 // ===============================
+app.use('/imprimir_pdf_fianza', authMiddleware, require('./routes/imprimir_pdf_fianza'));
+
 // MULTI-WAREHOUSE ROUTES START
 // Compatibility routes must be mounted before the legacy routes.
 app.use('/ventas', authMiddleware, require('./routes/ventas_bodegas'));

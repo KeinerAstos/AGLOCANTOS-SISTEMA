@@ -72,6 +72,7 @@ function menorMil(n) {
 function enLetras(valor) {
   let n = Math.round(Math.abs(Number(valor) || 0));
   if (n === 0) return 'cero pesos';
+  if (n === 1) return 'un peso';
   const partes = [];
   const millones = Math.floor(n / 1e6);
   n %= 1e6;

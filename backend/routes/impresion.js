@@ -24,6 +24,7 @@ const RUTAS_PERMITIDAS = [
   /^\/produccion\/despieces\/\d+\/pdf(\?modo=(color|bn))?$/,
   /^\/configuracion\/empresa\/factura-ejemplo(\?tipo=credito)?$/,
 ];
+const rutaPermitida = (ruta) => typeof ruta === 'string' && RUTAS_PERMITIDAS.some((re) => re.test(ruta));
 
 let tablasListas = false;
 async function asegurarTablas() {
@@ -147,7 +148,7 @@ router.post('/trabajos', express.json(), manejar(async (req, res) => {
   const c = await config();
   if (!c.habilitada) return res.status(409).json({ ok: false, message: 'La impresión en red está desactivada (Configuración → Datos de la empresa).' });
   const ruta = texto(req.body?.ruta, 255);
-  if (!RUTAS_PERMITIDAS.some((re) => re.test(ruta))) return res.status(400).json({ ok: false, message: 'Ese documento no se puede imprimir en red.' });
+  if (!rutaPermitida(ruta)) return res.status(400).json({ ok: false, message: 'Ese documento no se puede imprimir en red.' });
   const lista = await estaciones();
   const pedida = texto(req.body?.estacion_id, 40);
   const estacion = lista.find((e) => e.id === pedida) || lista.find((e) => e.id === c.estacion_defecto) || lista.find((e) => e.en_linea);
@@ -178,3 +179,4 @@ router.get('/trabajos', manejar(async (req, res) => {
 }));
 
 module.exports = router;
+module.exports.rutaPermitida = rutaPermitida;          // para las pruebas (tests/impresion.test.js)

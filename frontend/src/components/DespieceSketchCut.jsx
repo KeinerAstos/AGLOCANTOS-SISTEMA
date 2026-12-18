@@ -23,7 +23,7 @@ const DespieceSketchCut = forwardRef(function DespieceSketchCut(
   const [analisis, setAnalisis] = useState(null);
   const [laminas, setLaminas] = useState([]);
   const [laminaActiva, setLaminaActiva] = useState(1);
-  const [material, setMaterial] = useState("");
+  const [, setMaterial] = useState("");          // se guarda con el despiece; la pantalla no lo muestra
   const [espesor, setEspesor] = useState("");
   const [descripcionGeneral, setDescripcionGeneral] = useState("");
   const [despieceGuardado, setDespieceGuardado] = useState(null);
@@ -214,16 +214,6 @@ const DespieceSketchCut = forwardRef(function DespieceSketchCut(
     } finally {
       setAnalizando(false);
     }
-  };
-
-  const actualizarLamina = (numeroLamina, cambios) => {
-    setLaminas((actuales) =>
-      actuales.map((lamina) =>
-        Number(lamina.numero_lamina) === Number(numeroLamina)
-          ? { ...lamina, ...cambios }
-          : lamina
-      )
-    );
   };
 
   const actualizarDescripcionUnica = (value) => {

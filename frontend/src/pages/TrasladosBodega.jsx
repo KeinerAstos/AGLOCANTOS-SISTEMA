@@ -159,10 +159,11 @@ function TrasladosBodega() {
   };
 
   useEffect(() => {
-    cargarInicial();
+    cargarInicial(); // eslint-disable-line react-hooks/set-state-in-effect
+    const pendientes = timers.current;          // copia para limpiar los mismos temporizadores al salir
     return () => {
-      timers.current.forEach((timer) => window.clearTimeout(timer));
-      timers.current.clear();
+      pendientes.forEach((timer) => window.clearTimeout(timer));
+      pendientes.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

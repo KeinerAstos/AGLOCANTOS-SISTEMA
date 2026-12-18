@@ -87,22 +87,13 @@ function Inventario() {
     return "Disponible";
   };
 
+  // la fecha de compra arranca en hoy (se calcula al abrir, no al cargar el archivo)
   useEffect(() => {
-    setFormEntrada((prev) => ({
+    setFormEntrada((prev) => ({ // eslint-disable-line react-hooks/set-state-in-effect
       ...prev,
       fecha_compra: fechaActual(),
     }));
   }, []);
-
-  useEffect(() => {
-    cargarInventario({
-      pageValue: page,
-      limitValue: limit,
-      searchValue: busquedaTabla,
-      stockValue: filtroStock,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, filtroStock]);
 
   const cargarInventario = async ({
     pageValue = 1,
@@ -161,6 +152,17 @@ function Inventario() {
       setLoadingInventario(false);
     }
   };
+
+  // traer el inventario al abrir y al cambiar página, tamaño o filtro (va después de declarar cargarInventario)
+  useEffect(() => {
+    cargarInventario({ // eslint-disable-line react-hooks/set-state-in-effect
+      pageValue: page,
+      limitValue: limit,
+      searchValue: busquedaTabla,
+      stockValue: filtroStock,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, limit, filtroStock]);
 
   const aplicarBusquedaTabla = (e) => {
     e.preventDefault();

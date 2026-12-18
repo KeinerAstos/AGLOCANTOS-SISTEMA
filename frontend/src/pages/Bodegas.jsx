@@ -176,8 +176,9 @@ function Bodegas() {
     }
   };
 
+  // carga inicial de datos al abrir la pantalla (la función marca "cargando" antes de pedir)
   useEffect(() => {
-    cargarTodo();
+    cargarTodo(); // eslint-disable-line react-hooks/set-state-in-effect
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -89,9 +89,10 @@ function CatalogoAdmin() {
     }
   };
 
+  // carga inicial de datos al abrir la pantalla
   useEffect(() => {
-    load();
-  }, []);
+    load(); // eslint-disable-line react-hooks/set-state-in-effect
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stats = useMemo(() => {
     const total = productos.length;
@@ -123,7 +124,7 @@ function CatalogoAdmin() {
 
       if (
         estadoFiltro === "PUBLICADOS" &&
-        !Boolean(product.publicado)
+        !product.publicado
       ) {
         return false;
       }

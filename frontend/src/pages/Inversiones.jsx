@@ -237,17 +237,18 @@ function Inversiones() {
     [loadCatalogs, loadInvestmentData, notify]
   );
 
+  // traer datos al abrir y al cambiar la inversión elegida o su filtro
   useEffect(() => {
-    refreshAll();
-  }, []);
+    refreshAll(); // eslint-disable-line react-hooks/set-state-in-effect
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!selectedId) return;
-    setLoading(true);
+    setLoading(true); // eslint-disable-line react-hooks/set-state-in-effect
     loadInvestmentData(selectedId)
       .catch((error) => notify(error.message, "err"))
       .finally(() => setLoading(false));
-  }, [selectedId, operationStatus]);
+  }, [selectedId, operationStatus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submitOwner(event) {
     event.preventDefault();

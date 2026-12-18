@@ -2,6 +2,8 @@ import { apiFetch } from "../api/client.js";
 
 function limpiarNombreArchivo(value, fallback = "documento.pdf") {
   const name = String(value || fallback)
+    // quitar caracteres no válidos en nombres de archivo, incluidos los de control (0x00–0x1F): es intencional
+    // eslint-disable-next-line no-control-regex
     .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "_")
     .trim();
 

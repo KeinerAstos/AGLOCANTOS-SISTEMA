@@ -179,8 +179,9 @@ function VentasOperacion() {
     [construirQuery]
   );
 
+  // carga inicial (página 1) y cuando cambian los filtros de la consulta
   useEffect(() => {
-    cargar(1);
+    cargar(1); // eslint-disable-line react-hooks/set-state-in-effect
   }, [cargar]);
 
   const aplicarFiltros = (next) => {

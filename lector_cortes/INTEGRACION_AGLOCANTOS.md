@@ -54,7 +54,7 @@ Latencia actual: 10–20 s por foto en CPU; con varias fotos simultáneas hace f
 
 ## 5. Observaciones sobre el repo AGLOCANTOS (para el equipo, sin cambiar nada)
 
-- **Seguridad.** `imprimir_pdf_fianza` es público ("porque `window.open()` no envía Bearer"): las facturas deberían abrirse con un enlace firmado de corta duración. El CORS acepta cualquier origen cuyo host coincida con el de la petición (permisivo; mejor lista fija en producción). El JWT sale de `JWT_SECRET` (bien) pero conviene fijar expiración y rotación.
+- **Seguridad.** `imprimir_pdf_fianza` era público; desde el 18-dic pide sesión como las demás rutas (la página descarga los PDF con el token). El CORS acepta cualquier origen cuyo host coincida con el de la petición (permisivo; mejor lista fija en producción). El JWT sale de `JWT_SECRET` (bien) pero conviene fijar expiración y rotación.
 - **Pruebas.** `tests/app.test.js` prueba JWT/bcrypt, no la aplicación; el pipeline tiene `npm audit` y `npm test` con `continueOnError: true`, así que nunca bloquean un despliegue.
 - **Mantenibilidad.** Rutas duplicadas por versiones (`ventas` y `ventas_bodegas`, `cutOptimizer`/`Legacy`/`V2Core`), archivos de 1.000–1.400 líneas (`inversiones.js`, `ProduccionDespieces.jsx`), migraciones sueltas en `scripts/` y SQL sin herramienta de versionado; `schema_local.sql` no incluye las tablas de producción.
 - **README.** Rutas locales de un solo equipo (`C:\Users\Keiner Astos\...`).

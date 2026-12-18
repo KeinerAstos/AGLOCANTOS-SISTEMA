@@ -4,7 +4,7 @@ import { alternarTema } from "../theme/theme.js";
 import Icono from "./Icono.jsx";
 
 // Módulos navegables (Alt+número salta directo). Ctrl+K abre la paleta con búsqueda.
-export const MODULOS = [
+const MODULOS = [
   { ruta: "/app/ventas", titulo: "Ventas diarias", tecla: "1" },
   { ruta: "/app/fianzas", titulo: "Venta a crédito", tecla: "2" },
   { ruta: "/app/clientes", titulo: "Clientes", tecla: "3" },

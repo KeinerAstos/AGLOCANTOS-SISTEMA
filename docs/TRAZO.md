@@ -114,10 +114,22 @@ Los cambios de esta rama tocan la base de datos. En el servidor de producción, 
 
 - Base `insumosjyk` en XAMPP, con datos **de ejemplo** creados solo para probar: 8 productos (melaminas, cantos, bisagras…), 8 clientes, ~90 facturas pagadas (números 5000–5079 y 7771–7802, algunas con fecha futura de diciembre de 2026), ventas a crédito y lotes en negativo. Nada de esto existe en producción.
 
+## Seguridad y calidad (18-dic)
+- **El comprobante de venta a crédito pedía nada para verse**: `/imprimir_pdf_fianza/...` estaba montado sin `authMiddleware` y cualquiera podía ver nombre, dirección, teléfono y compras de un cliente cambiando el número en la dirección. Ahora pide sesión (la página ya lo descargaba con el token, no cambia nada para el usuario).
+- **Pruebas automáticas** (`cd backend && npm test`, Jest, sin base de datos): 48 pruebas en 5 archivos. Nuevas: `tests/pdfFactura.test.js` (valor en letras —"veintiún mil", "ciento un pesos", "un millón de pesos"—, fechas, PDF de una y de varias páginas) y `tests/seguridad.test.js` (sesión obligatoria, la ruta del crédito montada con `authMiddleware`, documentos permitidos en la impresión en red y rechazo de rutas ajenas o manipuladas).
+- **Lint en cero** (`cd frontend && npx eslint .`): de 26 avisos heredados a 0. Las cargas de datos al abrir cada pantalla quedan marcadas como intencionales; `useControlesPlano` pasó a `components/usarControlesPlano.js`; `MODULOS` ya no se exporta; se quitaron variables sin uso; `Inventario.jsx` declara la carga antes de usarla; `TrasladosBodega.jsx` limpia sus temporizadores con una copia de la referencia. `npm run build` compila sin errores.
+
+## Por hacer a mano (no se puede desde el código)
+- **Segundo respaldo de los datos del lector**: además de la USB, otra copia de `lector_cortes_USB` en un lugar privado (Drive personal, disco externo). Son ~10.800 renglones corregidos a mano.
+- **Apagar el lector del otro equipo** (10.59.35.71, puerto 8000, con clave): ya no se usa; detener el proceso y borrar la regla "Trazo Lector 8000" del firewall si se creó.
+- **Usuario de prueba**: antes de publicar, borrar `demo@trazo.local` o cambiarle la clave (`node backend/scripts/crear_usuario.js demo@trazo.local "<clave nueva>"`).
+- **Pruebas reales**: imprimir con una impresora de verdad (estación con `--kiosk-printing`), abrir el sistema en un celular e instalarlo como app, y correr `permitir_stock_negativo_db.js` primero en una copia de la base de producción.
+- **Pull request de `trazo` a `main`** cuando lo anterior esté probado.
+- **Lector, cada mes**: `python herramientas/importar_produccion.py`, luego `python mejorar.py --forzar --pasos 3000` (solo instala si mejora) y copiar `lector.pt` a `lector_cortes/` del repositorio.
+
 ## Pendiente
 - Fotos de la tienda en mejor resolución: el enlace de Canva dejó exportar una sola vez (~800 px). Con el diseño compartido con permiso de descarga se pueden reemplazar en `backend/scripts/datos/catalogo_canva_2027/` y volver a correr el script de carga.
 - Unidad de medida por producto (m, láminas, cajas): hoy todo se muestra en "un.".
 - Subir el servicio Lector a la nube (contenedor) cuando se decida.
-- Tests automáticos del plan de cortes (`cutPlan.js`), de la ruta `lector_foto.js` y del punto de venta.
-- Avisos de lint que ya existían: carga de proyectos en `ProduccionDespieces.jsx`, variables sin uso en `DespieceSketchCut.jsx`, `export const MODULOS` en `AtajosTeclado.jsx`.
+- Pruebas del punto de venta y de la ruta `lector_foto.js` (necesitan base de datos de prueba o simular más rutas).
 - Revisar contraste del tema claro en los módulos poco usados (catálogo admin, inversiones).

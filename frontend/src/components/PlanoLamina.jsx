@@ -1,26 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 
 // Plano de una lámina: piezas (las pinta BoardDiagram), cortes numerados, retales, reglas de medida y zoom.
-// Atajos (cuando no se escribe en un campo): C cortes · R retales · + / - / 0 zoom · [ ] cambiar de lámina (lo maneja la pantalla).
-export function useControlesPlano() {
-  const [verCortes, setVerCortes] = useState(false);   // de entrada el plano se ve como SketchCut; C muestra la secuencia
-  const [verRetales, setVerRetales] = useState(true);
-  const [zoom, setZoom] = useState(1);
-  useEffect(() => {
-    const alTeclear = (e) => {
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target?.tagName) || e.ctrlKey || e.altKey || e.metaKey) return;
-      const k = e.key.toLowerCase();
-      if (k === "c") setVerCortes((v) => !v);
-      else if (k === "r") setVerRetales((v) => !v);
-      else if (k === "+" || k === "=") setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)));
-      else if (k === "-") setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)));
-      else if (k === "0") setZoom(1);
-    };
-    window.addEventListener("keydown", alTeclear);
-    return () => window.removeEventListener("keydown", alTeclear);
-  }, []);
-  return { verCortes, setVerCortes, verRetales, setVerRetales, zoom, setZoom };
-}
+// Los controles (C cortes, R retales, zoom) viven en usarControlesPlano.js; [ ] cambia de lámina (lo maneja la pantalla).
 
 export function CapaCortes({ plan, ancho, alto, verCortes, verRetales }) {
   if (!plan) return null;

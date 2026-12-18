@@ -286,23 +286,24 @@ function Clientes() {
     }
   };
 
+  // traer datos al abrir y al cambiar de página o filtro (las funciones marcan "cargando" antes de pedir)
   useEffect(() => {
-    cargarTodo();
-  }, []);
+    cargarTodo(); // eslint-disable-line react-hooks/set-state-in-effect
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    cargarClientesDeuda().catch((err) => {
+    cargarClientesDeuda().catch((err) => { // eslint-disable-line react-hooks/set-state-in-effect
       console.error(err);
       setError(err.message || "Error cargando cartera");
     });
-  }, [pageDeuda, nivelDeuda]);
+  }, [pageDeuda, nivelDeuda]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    cargarClientes().catch((err) => {
+    cargarClientes().catch((err) => { // eslint-disable-line react-hooks/set-state-in-effect
       console.error(err);
       setError(err.message || "Error cargando clientes");
     });
-  }, [pageClientes]);
+  }, [pageClientes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const buscarCartera = () => {
     setPageDeuda(1);

@@ -474,7 +474,6 @@ function IngresoMasivoInventario({
 
       for (const linea of lineas) {
         // Procesamiento secuencial para no saturar el backend local.
-        // eslint-disable-next-line no-await-in-loop
         procesadas.push(await analizarLineaPegada(linea));
       }
 
